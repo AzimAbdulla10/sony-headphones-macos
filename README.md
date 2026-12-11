@@ -1,4 +1,4 @@
-# Sony Headphones for macOS (Unofficial)
+# Sony Headphones for macOS 
 
 A small menu bar app for Sony headphones (currently the WH-CH720N): battery level, noise control
 (Noise Cancelling / Ambient Sound / Off) and EQ presets, over Bluetooth Classic (RFCOMM).
