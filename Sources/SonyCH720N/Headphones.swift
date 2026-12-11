@@ -1,0 +1,182 @@
+import Foundation
+import IOBluetooth
+
+/// Talks to a paired WH-CH720N over RFCOMM (Bluetooth Classic).
+@MainActor
+final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelegate {
+    @Published var status = "Not connected"
+    @Published var connected = false
+    @Published var battery: Int?
+    @Published var charging = false
+    @Published var noiseMode: NoiseMode = .cancel
+    @Published var ambientLevel: Double = 20
+    @Published var focusVoice = false
+    @Published var eq: EQPreset = .off
+    @Published var log: [String] = []
+
+    /// Sony's v2 control service.
+    private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
+        0x95, 0x6C, 0x7B, 0x26, 0xD4, 0x9A, 0x4B, 0xA8,
+        0xB0, 0x3F, 0xB1, 0x7D, 0x39, 0x3C, 0xB6, 0xE2,
+    ]), length: 16)
+
+    private var device: IOBluetoothDevice?
+    private var channel: IOBluetoothRFCOMMChannel?
+    private var rx: [UInt8] = []
+    private var seq: UInt8 = 0
+
+    func connect() {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        guard let dev = paired.first(where: { ($0.name ?? "").contains("CH720N") }) else {
+            status = "No paired WH-CH720N found. Pair it in System Settings first."
+            return
+        }
+        device = dev
+        status = "Connecting to \(dev.name ?? "headphones")…"
+        appendLog("Found \(dev.name ?? "?") \(dev.addressString ?? ""), connected=\(dev.isConnected())")
+        if !dev.isConnected() { appendLog("openConnection → \(dev.openConnection())") }
+        logServices(dev, label: "Cached")
+        if dev.getServiceRecord(for: serviceUUID) != nil {
+            appendLog("Sony service in cache, opening channel")
+            openChannel(on: dev)
+        } else {
+            let r = dev.performSDPQuery(self, uuids: [serviceUUID])
+            appendLog("performSDPQuery → \(r)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                guard let self, !self.connected, self.status.hasPrefix("Connecting") else { return }
+                self.status = "Timed out. Open the protocol log and send it over."
+            }
+        }
+    }
+
+    private func logServices(_ dev: IOBluetoothDevice, label: String) {
+        let services = (dev.services as? [IOBluetoothSDPServiceRecord]) ?? []
+        appendLog("\(label) services: \(services.count)")
+        for svc in services {
+            var ch: BluetoothRFCOMMChannelID = 0
+            let rf = svc.getRFCOMMChannelID(&ch) == kIOReturnSuccess ? " rfcomm=\(ch)" : ""
+            appendLog("  \(svc.getServiceName() ?? "(unnamed)")\(rf)")
+        }
+    }
+
+    /// Called by IOBluetooth when the SDP query finishes.
+    @objc nonisolated func sdpQueryComplete(_ device: IOBluetoothDevice, status: IOReturn) {
+        Task { @MainActor in
+            self.appendLog("SDP complete, status \(status)")
+            self.logServices(device, label: "SDP")
+            self.openChannel(on: device)
+        }
+    }
+
+    private func openChannel(on dev: IOBluetoothDevice) {
+        guard let record = dev.getServiceRecord(for: serviceUUID) else {
+            status = "Sony control service not found on device."
+            return
+        }
+        var channelID: BluetoothRFCOMMChannelID = 0
+        guard record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess else {
+            status = "Could not read RFCOMM channel."
+            return
+        }
+        var ch: IOBluetoothRFCOMMChannel?
+        appendLog("Opening RFCOMM channel \(channelID)")
+        let r = dev.openRFCOMMChannelAsync(&ch, withChannelID: channelID, delegate: self)
+        appendLog("openRFCOMMChannelAsync → \(r)")
+        if r != kIOReturnSuccess { status = "RFCOMM open failed (\(r))." }
+        channel = ch
+    }
+
+    func disconnect() {
+        channel?.close()
+        channel = nil
+        connected = false
+        status = "Disconnected"
+    }
+
+    // MARK: Commands
+
+    func refresh() {
+        send(Command.getBattery)
+        send(Command.getNoise)
+        send(Command.getEQ)
+    }
+
+    func applyNoise() {
+        send(Command.setNoise(noiseMode, ambientLevel: UInt8(ambientLevel), focusVoice: focusVoice))
+    }
+
+    func applyEQ() { send(Command.setEQ(eq)) }
+
+    private func send(_ payload: [UInt8]) {
+        guard let channel else { return }
+        var bytes = MDR.encode(type: MDR.typeData, seq: seq, payload: payload)
+        seq ^= 1
+        appendLog("→ " + hex(payload))
+        channel.writeSync(&bytes, length: UInt16(bytes.count))
+    }
+
+    private func ack(_ frameSeq: UInt8) {
+        var bytes = MDR.encode(type: MDR.typeAck, seq: 1 - frameSeq, payload: [])
+        channel?.writeSync(&bytes, length: UInt16(bytes.count))
+    }
+
+    // MARK: Incoming
+
+    private func handle(_ frame: MDR.Frame) {
+        if frame.type == MDR.typeAck { seq = 1 - frame.seq; return }
+        ack(frame.seq)
+        let p = frame.payload
+        appendLog("← " + hex(p))
+        guard p.count >= 2 else { return }
+        switch p[0] {
+        case 0x01: // init reply
+            refresh()
+        case 0x23, 0x25: // battery reply / notify
+            if p.count >= 4 { battery = Int(p[2]); charging = p[3] == 1 }
+        case 0x67, 0x69: // ambient sound control reply / notify
+            if p.count >= 7 {
+                noiseMode = p[3] == 0 ? .off : (p[4] == 1 ? .ambient : .cancel)
+                focusVoice = p[5] == 1
+                ambientLevel = Double(p[6])
+            }
+        case 0x57, 0x59: // EQ reply / notify
+            if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
+        default:
+            break
+        }
+    }
+
+    private func appendLog(_ line: String) {
+        log.append(line)
+        if log.count > 200 { log.removeFirst(log.count - 200) }
+    }
+
+    private func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02X", $0) }.joined(separator: " ") }
+
+    // MARK: IOBluetoothRFCOMMChannelDelegate
+
+    nonisolated func rfcommChannelOpenComplete(_ ch: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
+        Task { @MainActor in
+            guard error == kIOReturnSuccess else { self.status = "Channel open failed (\(error))."; return }
+            self.connected = true
+            self.status = "Connected"
+            self.send(Command.initialize)
+        }
+    }
+
+    nonisolated func rfcommChannelData(_ ch: IOBluetoothRFCOMMChannel!, data ptr: UnsafeMutableRawPointer!, length: Int) {
+        let bytes = Array(UnsafeRawBufferPointer(start: ptr, count: length))
+        Task { @MainActor in
+            self.rx += bytes
+            for frame in MDR.decode(&self.rx) { self.handle(frame) }
+        }
+    }
+
+    nonisolated func rfcommChannelClosed(_ ch: IOBluetoothRFCOMMChannel!) {
+        Task { @MainActor in
+            self.connected = false
+            self.channel = nil
+            self.status = "Disconnected"
+        }
+    }
+}
