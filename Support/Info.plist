@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>local.sony-ch720n</string>
-    <key>CFBundleName</key><string>SonyCH720N</string>
+    <key>CFBundleIdentifier</key><string>local.sony-headphones</string>
+    <key>CFBundleName</key><string>SonyHeadphones</string>
     <key>LSUIElement</key><true/>
     <key>NSBluetoothAlwaysUsageDescription</key><string>Talks to your Sony WH-CH720N to read battery and change noise control and EQ.</string>
 </dict>

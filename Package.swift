@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "SonyCH720N",
+    name: "SonyHeadphones",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "SonyCH720N",
+            name: "SonyHeadphones",
             linkerSettings: [
                 .linkedFramework("IOBluetooth"),
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Support/Info.plist"])

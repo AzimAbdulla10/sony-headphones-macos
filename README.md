@@ -1,9 +1,7 @@
-# Sony WH-CH720N for macOS (Unofficial)
+# Sony Headphones for macOS (Unofficial)
 
-A small menu bar app for the Sony WH-CH720N: battery level, noise control
+A small menu bar app for Sony headphones (currently the WH-CH720N): battery level, noise control
 (Noise Cancelling / Ambient Sound / Off) and EQ presets, over Bluetooth Classic (RFCOMM).
-
-Inspired by [nothing-x-macos](https://github.com/nikiomori/nothing-x-macos).
 
 ## Run
 

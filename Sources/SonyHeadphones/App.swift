@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SonyCH720NApp: App {
+struct SonyHeadphonesApp: App {
     @StateObject private var phones = Headphones()
 
     var body: some Scene {
