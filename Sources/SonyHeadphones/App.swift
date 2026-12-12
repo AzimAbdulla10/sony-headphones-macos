@@ -53,6 +53,22 @@ struct PanelView: View {
                     ForEach(EQPreset.allCases) { Text($0.name).tag($0) }
                 }
 
+                if !phones.devices.isEmpty {
+                    Divider()
+                    Text("Devices").font(.subheadline.bold())
+                    ForEach(phones.devices) { d in
+                        HStack {
+                            Text(d.name).foregroundStyle(d.connected ? .primary : .secondary)
+                            Spacer()
+                            if d.address == phones.playbackAddress {
+                                Image(systemName: "speaker.wave.2.fill").foregroundStyle(.blue)
+                            }
+                            Text(d.connected ? "Connected" : "Paired")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 HStack {
                     Button("Refresh") { phones.refresh() }
                     Button("Disconnect") { phones.disconnect() }

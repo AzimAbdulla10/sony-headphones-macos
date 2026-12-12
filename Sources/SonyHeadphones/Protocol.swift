@@ -63,6 +63,8 @@ enum Command {
     static let getBattery: [UInt8] = [0x22, 0x00]
     static let getNoise: [UInt8] = [0x66, 0x17]
     static let getEQ: [UInt8] = [0x56, 0x00]
+    /// Guessed request for the paired-device list (the reply, 0x39, has been seen).
+    static let getDevices: [UInt8] = [0x38, 0x00]
 
     static func setNoise(_ mode: NoiseMode, ambientLevel: UInt8, focusVoice: Bool) -> [UInt8] {
         switch mode {
@@ -90,5 +92,34 @@ enum EQPreset: UInt8, CaseIterable, Identifiable {
         case .mellow: "Mellow"; case .relaxed: "Relaxed"; case .vocal: "Vocal"
         case .trebleBoost: "Treble Boost"; case .bassBoost: "Bass Boost"; case .speech: "Speech"
         }
+    }
+}
+
+/// One entry of the headphones' paired-device list (multipoint).
+struct PairedDevice: Identifiable, Equatable {
+    let address: String
+    let name: String
+    let connected: Bool
+    var id: String { address }
+
+    /// Layout seen from a WH-CH720N:
+    /// 39 00 <count> then per device: <17-byte "AA:BB:.." address> <flag> <name length> <name UTF-8>
+    static func parseList(_ p: [UInt8]) -> [PairedDevice] {
+        guard p.count >= 3 else { return [] }
+        var out: [PairedDevice] = []
+        var i = 3
+        for _ in 0..<Int(p[2]) {
+            guard i + 19 <= p.count else { break }
+            let addr = String(decoding: p[i..<(i + 17)], as: UTF8.self)
+            let flag = p[i + 17]
+            let len = Int(p[i + 18])
+            i += 19
+            guard i + len <= p.count else { break }
+            out.append(PairedDevice(address: addr,
+                                    name: String(decoding: p[i..<(i + len)], as: UTF8.self),
+                                    connected: flag == 1))
+            i += len
+        }
+        return out
     }
 }

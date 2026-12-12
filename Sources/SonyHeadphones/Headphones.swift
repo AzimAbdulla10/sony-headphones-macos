@@ -13,6 +13,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var focusVoice = false
     @Published var eq: EQPreset = .off
     @Published var log: [String] = []
+    @Published var devices: [PairedDevice] = []
+    @Published var playbackAddress: String?
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
@@ -100,6 +102,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         send(Command.getBattery)
         send(Command.getNoise)
         send(Command.getEQ)
+        send(Command.getDevices)
     }
 
     /// `announce`: beep for the new mode once the headphones confirm it.
@@ -148,6 +151,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
+        case 0x39: // paired device list
+            devices = PairedDevice.parseList(p)
+        case 0x3D: // current playback device
+            if p.count >= 21 { playbackAddress = String(decoding: p[4..<21], as: UTF8.self) }
         default:
             break
         }
