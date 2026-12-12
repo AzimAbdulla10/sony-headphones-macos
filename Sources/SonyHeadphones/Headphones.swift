@@ -15,6 +15,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var log: [String] = []
     @Published var devices: [PairedDevice] = []
     @Published var playbackAddress: String?
+    @Published var quality: ConnectionQuality = .sound
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
@@ -103,6 +104,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         send(Command.getNoise)
         send(Command.getEQ)
         send(Command.getDevices)
+        send(Command.getConnectionQuality)
     }
 
     /// `announce`: beep for the new mode once the headphones confirm it.
@@ -112,6 +114,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func applyEQ() { send(Command.setEQ(eq)) }
+
+    func applyQuality() { send(Command.setConnectionQuality(quality)) }
 
     private func send(_ payload: [UInt8]) {
         guard let channel else { return }
@@ -151,6 +155,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
+        case 0xE7, 0xE9: // connection quality reply / notify
+            if p.count >= 3, p[1] == 0x02, let q = ConnectionQuality(rawValue: p[2]) { quality = q }
         case 0x39: // paired device list
             devices = PairedDevice.parseList(p)
         case 0x3D: // current playback device

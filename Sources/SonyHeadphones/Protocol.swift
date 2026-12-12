@@ -75,11 +75,21 @@ enum Command {
     }
 
     static func setEQ(_ preset: EQPreset) -> [UInt8] { [0x58, 0x00, preset.rawValue, 0x00] }
+
+    /// Bluetooth connection quality (from Gadgetbridge's v2 implementation).
+    static let getConnectionQuality: [UInt8] = [0xE6, 0x02]
+    static func setConnectionQuality(_ q: ConnectionQuality) -> [UInt8] { [0xE8, 0x02, q.rawValue] }
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {
     case cancel = "Noise Cancelling", ambient = "Ambient Sound", off = "Off"
     var id: String { rawValue }
+}
+
+enum ConnectionQuality: UInt8, CaseIterable, Identifiable {
+    case sound = 0x00, stable = 0x01
+    var id: UInt8 { rawValue }
+    var name: String { self == .sound ? "Prioritize Sound Quality" : "Prioritize Stable Connection" }
 }
 
 enum EQPreset: UInt8, CaseIterable, Identifiable {
