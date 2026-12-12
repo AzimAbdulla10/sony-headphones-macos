@@ -1,5 +1,6 @@
 import Foundation
 import IOBluetooth
+import AVFoundation
 
 /// Talks to a paired WH-CH720N over RFCOMM (Bluetooth Classic).
 @MainActor
@@ -24,6 +25,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var channel: IOBluetoothRFCOMMChannel?
     private var rx: [UInt8] = []
     private var seq: UInt8 = 0
+    private var announceNext = false
+    private let speech = AVSpeechSynthesizer()
 
     func connect() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
@@ -101,7 +104,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         send(Command.getEQ)
     }
 
-    func applyNoise() {
+    /// `announce`: say the new mode out loud once the headphones confirm it.
+    func applyNoise(announce: Bool = false) {
+        announceNext = announce
         send(Command.setNoise(noiseMode, ambientLevel: UInt8(ambientLevel), focusVoice: focusVoice))
     }
 
@@ -138,6 +143,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
                 noiseMode = p[3] == 0 ? .off : (p[4] == 1 ? .ambient : .cancel)
                 focusVoice = p[5] == 1
                 ambientLevel = Double(p[6])
+                if p[0] == 0x69, announceNext {
+                    announceNext = false
+                    speech.speak(AVSpeechUtterance(string: noiseMode.rawValue))
+                }
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }

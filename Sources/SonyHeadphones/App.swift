@@ -31,7 +31,7 @@ struct PanelView: View {
 
             if phones.connected {
                 Picker("Noise", selection: Binding(get: { phones.noiseMode },
-                                                   set: { phones.noiseMode = $0; phones.applyNoise() })) {
+                                                   set: { phones.noiseMode = $0; phones.applyNoise(announce: true) })) {
                     ForEach(NoiseMode.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
