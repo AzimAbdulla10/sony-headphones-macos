@@ -3,18 +3,23 @@ import SwiftUI
 
 @main
 struct SonyHeadphonesApp: App {
-    @StateObject private var phones = Headphones()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() { Snapshot.runIfRequested() }
 
+    // The menu bar icon and its panel are AppKit (see StatusPanel). SwiftUI still wants a
+    // scene, so this is one that never shows.
     var body: some Scene {
-        MenuBarExtra {
-            PanelView(phones: phones)
-        } label: {
-            Image(systemName: "headphones")
-            if phones.connected, let b = phones.battery { Text("\(b)%") }
-        }
-        .menuBarExtraStyle(.window)
+        MenuBarExtra("Sony Headphones", isInserted: .constant(false)) { EmptyView() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var panel: StatusPanel?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        panel = StatusPanel(phones: Headphones())
     }
 }
 
@@ -37,7 +42,13 @@ enum Theme {
 // MARK: - Panel
 
 struct PanelView: View {
+    static let width: CGFloat = 320
+    /// How long the panel takes to grow or shrink, shared by the rows and the popover.
+    static let resizeDuration = 0.25
+
     @ObservedObject var phones: Headphones
+    /// Told the content's height whenever it changes, so the popover can follow it.
+    var onHeight: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         Group {
@@ -48,57 +59,23 @@ struct PanelView: View {
             case .devices: DevicesScreen(phones: phones)
             }
         }
-        .frame(width: 320)
+        .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
-        .background(WindowFitter())
-        // Keep the content pinned to the top while the window grows or shrinks,
+        .background(GeometryReader { g in Color.clear.preference(key: PanelHeight.self, value: g.size.height) })
+        .onPreferenceChange(PanelHeight.self) { onHeight($0) }
+        // Keep the content pinned to the top while the panel grows or shrinks,
         // so nothing above a change jumps around.
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .background(Theme.background)
         .environment(\.colorScheme, .dark)
         .tint(Theme.accent)
-        .onAppear { phones.panelOpened() }
     }
 }
 
-/// The menu bar window grows when the content gets taller but never shrinks back,
-/// leaving empty space. This sits behind the content, takes its size, and resizes
-/// the window to match, keeping the top edge pinned under the menu bar. Once the
-/// panel is showing, the resize glides in step with the content's own animation.
-struct WindowFitter: NSViewRepresentable {
-    static let duration = 0.25
-
-    func makeNSView(context: Context) -> NSView { FitView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    final class FitView: NSView {
-        private var settled = false
-
-        override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); fit() }
-        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); settled = false; fit() }
-
-        private func fit() {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window, self.frame.height > 0 else { return }
-                let content = window.contentRect(forFrameRect: window.frame)
-                let height = self.frame.height
-                guard abs(content.height - height) > 0.5 else { self.settled = true; return }
-                let target = NSRect(x: content.minX, y: content.maxY - height, width: content.width, height: height)
-                let frame = window.frameRect(forContentRect: target)
-                if self.settled && window.isVisible {
-                    NSAnimationContext.runAnimationGroup { context in
-                        context.duration = WindowFitter.duration
-                        context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                        window.animator().setFrame(frame, display: true)
-                    }
-                } else {
-                    window.setFrame(frame, display: true)
-                    self.settled = true
-                }
-            }
-        }
-    }
+private struct PanelHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct MainScreen: View {
@@ -424,7 +401,7 @@ struct QuickRows: View {
         .background(Theme.raised)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 12)
-        .animation(.easeInOut(duration: WindowFitter.duration), value: phones.noiseMode == .ambient)
+        .animation(.easeInOut(duration: PanelView.resizeDuration), value: phones.noiseMode == .ambient)
     }
 }
 
