@@ -210,29 +210,27 @@ struct Hero: View {
 }
 
 /// While not connected: the headphones in one row, with what's going on and the one
-/// useful action.
+/// useful action. Straight on the panel rather than in a card: a card inside a panel this
+/// small reads as a second border just inside the panel's own.
 struct OfflineRow: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        RowGroup {
-            HStack(spacing: 12) {
-                ProductImage(cutout: true)
-                    .frame(width: 39, height: 52)
-                    .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("WH-CH720N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                        .fixedSize()
-                    Text(title).font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                action.fixedSize()
-                SettingsMenu(phones: phones)
+        HStack(spacing: 12) {
+            ProductImage(cutout: true)
+                .frame(width: 39, height: 52)
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("WH-CH720N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                    .fixedSize()
+                Text(title).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.leading, 14).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            action.fixedSize()
+            SettingsMenu(phones: phones)
         }
-        .padding(.horizontal, 12).padding(.top, 12) // the screen adds 12 below
+        .padding(.leading, 18).padding(.trailing, 4).padding(.top, 12) // the screen adds 12 below
     }
 
     private var title: String {
