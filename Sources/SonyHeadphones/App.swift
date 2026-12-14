@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 @main
@@ -205,6 +206,9 @@ struct SettingsMenu: View {
         Menu {
             Button("Refresh") { phones.refresh() }.disabled(!phones.connected)
             Toggle("Show protocol log", isOn: $phones.showLog)
+            if LoginItem.available {
+                Toggle("Open at Login", isOn: Binding(get: { LoginItem.enabled }, set: { LoginItem.enabled = $0 }))
+            }
             Divider()
             if phones.connected {
                 Button("Disconnect from headphones") { phones.disconnect() }
@@ -221,6 +225,21 @@ struct SettingsMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .padding(.trailing, 14)
+    }
+}
+
+/// Start at login via macOS's login items. Only works when running as an app bundle.
+enum LoginItem {
+    static var available: Bool { Bundle.main.bundleURL.pathExtension == "app" }
+    static var enabled: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                print("Open at Login: \(error.localizedDescription)")
+            }
+        }
     }
 }
 
