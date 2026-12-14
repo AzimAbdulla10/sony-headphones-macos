@@ -132,17 +132,42 @@ struct ScreenHeader: View {
     let back: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Button(action: back) {
-                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
+                Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
                     .frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Text(title).font(.system(size: 17, weight: .bold))
+            .help("Back")
+            Text(title).font(.system(size: 15, weight: .semibold))
             Spacer()
         }
         .foregroundStyle(Theme.text)
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(.horizontal, 8)
+        .frame(height: 44)
+    }
+}
+
+/// Rounded group in the raised colour, like the rows on the main screen.
+struct RowGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .frame(maxWidth: .infinity)
+            .background(Theme.raised)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Small label above a group.
+struct SectionLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.faint)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 12).padding(.bottom, 6)
     }
 }
 
@@ -436,51 +461,44 @@ struct RowDivider: View {
     }
 }
 
-struct ModeButtons: View {
-    @ObservedObject var phones: Headphones
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(NoiseMode.allCases) { mode in
-                RoundOption(glyph: mode.glyph, label: mode.sonyName, selected: phones.noiseMode == mode) {
-                    phones.noiseMode = mode
-                    phones.applyNoise(announce: true)
-                }
-            }
-        }
-    }
-}
-
-/// Full Ambient Sound Control screen, opened from the card's chevron as in Sony's app.
-/// The level and Focus on Voice stay visible (dimmed outside Ambient) so the height never changes.
+/// Ambient Sound settings, opened from the Ambient level row. Dimmed if the mode changes
+/// away from Ambient while it is open, rather than changing height.
 struct AmbientScreen: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
+        let ambient = phones.noiseMode == .ambient
         VStack(spacing: 0) {
-            ScreenHeader(title: "Ambient Sound Control") { phones.page = .main }
-            VStack(spacing: 8) {
-                SonyCard(title: "Mode") { ModeButtons(phones: phones) }
-                SonyCard(title: "Ambient Sound") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 10) {
-                            Text("Level").font(.caption).foregroundStyle(Theme.secondary)
-                            Slider(value: $phones.ambientLevel, in: 1...20, step: 1) { editing in
-                                if !editing { phones.applyNoise() }
-                            }
-                            Text("\(Int(phones.ambientLevel))").font(.caption.monospacedDigit())
-                                .foregroundStyle(Theme.text).frame(width: 20, alignment: .trailing)
-                        }
-                        Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
-                                                               set: { phones.focusVoice = $0; phones.applyNoise() }))
-                            .toggleStyle(.switch).controlSize(.small)
-                            .font(.system(size: 13)).foregroundStyle(Theme.text)
+            ScreenHeader(title: "Ambient Sound") { phones.page = .main }
+            RowGroup {
+                HStack(spacing: 10) {
+                    Glyph(kind: .ambient, color: Theme.text).frame(width: 18, height: 18)
+                    Text("Level").font(.system(size: 13.5))
+                    // Rounded by hand rather than with step:, which would draw 20 tick marks.
+                    Slider(value: Binding(get: { phones.ambientLevel }, set: { phones.ambientLevel = $0.rounded() }),
+                           in: 1...20) { editing in
+                        if !editing { phones.applyNoise() }
                     }
-                    .disabled(phones.noiseMode != .ambient)
-                    .opacity(phones.noiseMode == .ambient ? 1 : 0.4)
+                    .controlSize(.small)
+                    Text("\(Int(phones.ambientLevel))").font(.system(size: 12.5).monospacedDigit())
+                        .foregroundStyle(Theme.secondary).frame(width: 20, alignment: .trailing)
                 }
+                .padding(.horizontal, 12).frame(height: 44)
+                RowDivider()
+                HStack(spacing: 10) {
+                    Image(systemName: "person.wave.2").font(.system(size: 13)).frame(width: 18, height: 18)
+                    Text("Focus on Voice").font(.system(size: 13.5))
+                    Spacer(minLength: 8)
+                    Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
+                                                           set: { phones.focusVoice = $0; phones.applyNoise() }))
+                        .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                }
+                .padding(.horizontal, 12).frame(height: 40)
             }
-            .padding(10)
+            .foregroundStyle(Theme.text)
+            .disabled(!ambient)
+            .opacity(ambient ? 1 : 0.4)
+            .padding(.horizontal, 12).padding(.bottom, 12)
         }
     }
 }
@@ -494,32 +512,6 @@ extension NoiseMode {
     }
 }
 
-/// Circle button with a line icon and a label underneath.
-struct RoundOption: View {
-    let glyph: GlyphKind
-    let label: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle().fill(selected ? Theme.accent : Color.clear)
-                    Circle().strokeBorder(selected ? Color.clear : Theme.ring, lineWidth: 2)
-                    Glyph(kind: glyph, color: selected ? Theme.onAccent : Theme.text).frame(width: 26, height: 26)
-                }
-                .frame(width: 46, height: 46)
-                Text(label).font(.system(size: 12)).foregroundStyle(Theme.text)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Connect to 2 devices
 
 struct DevicesScreen: View {
@@ -528,51 +520,74 @@ struct DevicesScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             ScreenHeader(title: "Devices") { phones.page = .main }
-            DevicesCard(phones: phones).padding(10)
+            DevicesCard(phones: phones).padding(.horizontal, 12).padding(.bottom, 12)
         }
     }
 }
 
+/// The headphones' paired devices: up to two connected at once (click one to play from it),
+/// then the others, which can be connected.
 struct DevicesCard: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
         let connected = phones.devices.filter(\.connected).sorted { $0.slot < $1.slot }
         let others = phones.devices.filter { !$0.connected }
-        SonyCard(title: "Connect to 2 devices simultaneously") {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(connected) { d in
-                    let playing = d.address == phones.playbackAddress
-                    Button { phones.switchPlayback(to: d) } label: {
-                        HStack(spacing: 10) {
-                            Text("\(d.slot).").font(.system(size: 15, weight: .bold)).frame(width: 22, alignment: .leading)
-                            Image(systemName: "speaker.wave.2.fill").font(.system(size: 13))
-                                .frame(width: 22).opacity(playing ? 1 : 0)
-                            Text(d.name).font(.system(size: 15, weight: .bold)).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .foregroundStyle(Theme.text)
-                        .padding(.vertical, 6).padding(.horizontal, 6)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(playing ? Theme.accent.opacity(0.12) : .clear))
-                        .contentShape(Rectangle())
+        VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                SectionLabel(text: "Connected · up to 2 at once")
+                RowGroup {
+                    if connected.isEmpty {
+                        Text("None").font(.system(size: 13.5)).foregroundStyle(Theme.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12).frame(height: 40)
                     }
-                    .buttonStyle(.plain)
-                    .help(playing ? "Playing audio" : "Play audio from this device")
-                    .contextMenu { Button("Disconnect") { phones.setConnected(d, false) } }
+                    ForEach(Array(connected.enumerated()), id: \.element.id) { index, device in
+                        if index > 0 { RowDivider() }
+                        connectedRow(device)
+                    }
                 }
-                if !others.isEmpty {
-                    Text("Paired").font(.caption).foregroundStyle(Theme.secondary).padding(.top, 6)
-                    ForEach(others) { d in
-                        HStack {
-                            Text(d.name).font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                            Spacer()
-                            Button("Connect") { phones.setConnected(d, true) }.buttonStyle(PillStyle(filled: false))
+            }
+            if !others.isEmpty {
+                VStack(spacing: 0) {
+                    SectionLabel(text: "Paired")
+                    RowGroup {
+                        ForEach(Array(others.enumerated()), id: \.element.id) { index, device in
+                            if index > 0 { RowDivider() }
+                            HStack(spacing: 10) {
+                                Image(systemName: "speaker.slash.fill").font(.system(size: 12))
+                                    .foregroundStyle(Theme.faint).frame(width: 18)
+                                Text(device.name).font(.system(size: 13.5)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Button("Connect") { phones.setConnected(device, true) }
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
+                            }
+                            .padding(.horizontal, 12).frame(height: 40)
                         }
-                        .padding(.horizontal, 6)
                     }
                 }
             }
         }
+    }
+
+    private func connectedRow(_ device: PairedDevice) -> some View {
+        let playing = device.address == phones.playbackAddress
+        return Button { phones.switchPlayback(to: device) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: playing ? "speaker.wave.2.fill" : "speaker.fill").font(.system(size: 12))
+                    .foregroundStyle(playing ? Theme.accent : Theme.faint).frame(width: 18)
+                Text(device.name).font(.system(size: 13.5)).lineLimit(1)
+                Spacer(minLength: 8)
+                if playing { Text("Playing").font(.system(size: 12.5)).foregroundStyle(Theme.accent) }
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 12).frame(height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(playing ? "Playing audio" : "Play audio from this device")
+        .contextMenu { Button("Disconnect") { phones.setConnected(device, false) } }
     }
 }
 

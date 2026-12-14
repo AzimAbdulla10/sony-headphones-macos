@@ -1,51 +1,56 @@
 import SwiftUI
 
-/// Full equalizer screen: a graph of the current curve plus the preset list.
+/// Equalizer screen: the current curve, then the presets as a grid where the chosen one
+/// fills with the accent, like the mode switch.
 struct EqualizerScreen: View {
     @ObservedObject var phones: Headphones
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
 
     var body: some View {
         VStack(spacing: 0) {
             ScreenHeader(title: "Equalizer") { phones.page = .main }
-
-            VStack(spacing: 8) {
-                SonyCard(title: phones.eq.name) {
-                    EQGraph(bands: phones.eqBands).frame(height: 140)
+            VStack(spacing: 14) {
+                RowGroup {
+                    EQGraph(bands: phones.eqBands).frame(height: 120).padding(12)
                 }
-                SonyCard(title: "Presets") {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 0) {
-                        ForEach(EQPreset.allCases) { preset in
-                            Button {
-                                phones.eq = preset
-                                phones.applyEQ()
-                            } label: {
-                                HStack(spacing: 8) {
-                                    RadioDot(selected: phones.eq == preset)
-                                    Text(preset.name).font(.system(size: 13)).foregroundStyle(Theme.text).lineLimit(1)
-                                    Spacer(minLength: 0)
+                VStack(spacing: 0) {
+                    SectionLabel(text: "Presets")
+                    RowGroup {
+                        LazyVGrid(columns: columns, spacing: 4) {
+                            ForEach(EQPreset.allCases) { preset in
+                                PresetChip(name: preset.name, selected: phones.eq == preset) {
+                                    phones.eq = preset
+                                    phones.applyEQ()
                                 }
-                                .padding(.vertical, 6)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(6)
                     }
                 }
             }
-            .padding(10)
+            .padding(.horizontal, 12).padding(.bottom, 12)
         }
     }
 }
 
-struct RadioDot: View {
+struct PresetChip: View {
+    let name: String
     let selected: Bool
+    let action: () -> Void
 
     var body: some View {
-        ZStack {
-            Circle().strokeBorder(selected ? Theme.accent : Theme.ring, lineWidth: 2)
-            if selected { Circle().fill(Theme.accent).padding(5) }
+        Button(action: action) {
+            Text(name)
+                .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Theme.onAccent : Theme.text)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity).frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? Theme.accent : Color.clear))
+                .contentShape(Rectangle())
         }
-        .frame(width: 18, height: 18)
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.15), value: selected)
     }
 }
 
