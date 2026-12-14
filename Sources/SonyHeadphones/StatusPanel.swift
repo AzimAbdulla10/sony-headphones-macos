@@ -101,7 +101,12 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
 
     private func updateIcon() {
         guard let button = item.button else { return }
-        button.image = NSImage(systemSymbolName: "headphones", accessibilityDescription: "Sony headphones")
+        // Disconnected: crossed out and dimmed. Connecting: dimmed only.
+        let crossed = !phones.connected && phones.link != .connecting
+        let description = phones.connected ? "Sony headphones" : "Sony headphones, not connected"
+        let symbol = (crossed ? NSImage(systemSymbolName: "headphones.slash", accessibilityDescription: description) : nil)
+            ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)
+        button.image = phones.connected ? symbol : symbol.map(Self.dimmed)
         button.imagePosition = .imageLeading
         let text = phones.connected ? phones.battery.map { "\($0)%" } ?? "" : ""
         // AppKit sits the digits 1 pt above the icon's centre line; lower them onto it.
@@ -109,6 +114,17 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             .font: NSFont.menuBarFont(ofSize: 0),
             .baselineOffset: -1,
         ])
+    }
+
+    /// The icon at partial opacity, still a template so it follows the menu bar's colours.
+    private static func dimmed(_ image: NSImage) -> NSImage {
+        let faded = NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.45)
+            return true
+        }
+        faded.isTemplate = true
+        faded.accessibilityDescription = image.accessibilityDescription
+        return faded
     }
 }
 
