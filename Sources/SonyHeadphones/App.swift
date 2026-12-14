@@ -83,11 +83,13 @@ struct MainScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Hero(phones: phones)
             if phones.connected {
+                Hero(phones: phones)
                 ModeSwitch(phones: phones).padding(.top, 14)
                 ModeName(mode: phones.noiseMode).padding(.top, 8)
                 QuickRows(phones: phones).padding(.top, 14)
+            } else {
+                OfflineRow(phones: phones)
             }
             if phones.showLog { LogCard(log: phones.log).padding(.horizontal, 12).padding(.top, 10) }
         }
@@ -173,8 +175,7 @@ struct SectionLabel: View {
 
 // MARK: - Hero
 
-/// The headphones under a soft light, then the name and battery (or, while not connected,
-/// what's going on).
+/// The headphones under a soft light, then the name and battery.
 struct Hero: View {
     @ObservedObject var phones: Headphones
 
@@ -190,15 +191,13 @@ struct Hero: View {
             .frame(height: 116)
             VStack(spacing: 4) {
                 Text("WH-CH720N").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
-                if phones.connected, let b = phones.battery {
+                if let b = phones.battery {
                     HStack(spacing: 6) {
                         BatteryGlyph(level: b, color: Theme.secondary).frame(width: 22, height: 11)
                         Text("\(b)%").font(.system(size: 13))
                         if phones.charging { Image(systemName: "bolt.fill").font(.caption) }
                     }
                     .foregroundStyle(Theme.secondary)
-                } else if !phones.connected {
-                    LinkStatus(phones: phones).padding(.top, 2)
                 }
             }
             .padding(.top, 8)
@@ -209,24 +208,30 @@ struct Hero: View {
     }
 }
 
-/// While not connected: what's going on in plain words, and the one useful action.
-struct LinkStatus: View {
+/// While not connected: the headphones in one row, with what's going on and the one
+/// useful action.
+struct OfflineRow: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                if phones.link == .connecting { ProgressView().controlSize(.small) }
-                Text(title).font(.system(size: 14, weight: .semibold))
+        RowGroup {
+            HStack(spacing: 12) {
+                ProductImage(cutout: true)
+                    .frame(width: 39, height: 52)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("WH-CH720N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                        .fixedSize()
+                    Text(title).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                action.fixedSize()
+                SettingsMenu(phones: phones)
             }
-            if let detail {
-                Text(detail).font(.system(size: 12)).opacity(0.8)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
-            action.padding(.top, 4)
+            .padding(.leading, 14).padding(.vertical, 10)
         }
-        .foregroundStyle(Theme.text)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 12).padding(.top, 12) // the screen adds 12 below
     }
 
     private var title: String {
@@ -240,19 +245,10 @@ struct LinkStatus: View {
         }
     }
 
-    private var detail: String? {
-        switch phones.link {
-        case .notPaired: "Pair your WH-CH720N in Bluetooth settings first."
-        case .bluetoothOff: "Turn on Bluetooth to use your headphones."
-        case .failed: "Make sure your headphones are on and nearby."
-        default: nil
-        }
-    }
-
     @ViewBuilder private var action: some View {
         switch phones.link {
         case .notPaired, .bluetoothOff:
-            Button("Open Bluetooth Settings") {
+            Button("Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.bluetooth")!)
             }
             .buttonStyle(PillStyle(filled: true))
@@ -260,7 +256,9 @@ struct LinkStatus: View {
             Button("Connect") { phones.connect() }.buttonStyle(PillStyle(filled: true))
         case .failed:
             Button("Try Again") { phones.connect() }.buttonStyle(PillStyle(filled: true))
-        case .connected, .connecting:
+        case .connecting:
+            ProgressView().controlSize(.small)
+        case .connected:
             EmptyView()
         }
     }
