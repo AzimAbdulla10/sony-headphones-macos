@@ -14,7 +14,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/"
 cp Support/Info.plist "$APP/Contents/"
 cp Resources/* "$APP/Contents/Resources/"
-codesign --force --sign - "$APP"
+# Ad-hoc signing alone ties macOS's permissions (Bluetooth) to this exact build, so each
+# rebuild asks again and can't reach the headphones until answered. Require only the bundle
+# id instead, so the permission carries over to the next build.
+codesign --force --sign - -r='designated => identifier "local.sony-headphones"' "$APP"
 echo "Built $APP"
 
 if [ "${1:-}" = "install" ]; then
