@@ -177,15 +177,16 @@ struct Hero: View {
     }
 }
 
-/// Your own product photo from Local/headphones.png if present (kept out of git),
-/// otherwise the built-in drawing.
+/// The product photo: inside the app when built with scripts/build-app.sh, or straight
+/// from the repo's Resources folder under `swift run`. Falls back to the built-in drawing.
 struct ProductImage: View {
     static let photo: NSImage? = {
-        let candidates = [
-            FileManager.default.currentDirectoryPath + "/Local/headphones.png",
-            NSHomeDirectory() + "/Library/Application Support/SonyHeadphones/headphones.png",
-        ]
-        return candidates.lazy.compactMap { NSImage(contentsOfFile: $0) }.first
+        if let url = Bundle.main.url(forResource: "headphones", withExtension: "png") {
+            return NSImage(contentsOf: url)
+        }
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Resources/headphones.png").standardized
+        return NSImage(contentsOf: repo)
     }()
 
     var body: some View {

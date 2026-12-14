@@ -20,8 +20,8 @@ swift run
 
 ## Product photo
 
-The header shows `Local/headphones.png` if it exists (or `~/Library/Application Support/SonyHeadphones/headphones.png`),
-otherwise a built-in drawing. `Local/` is git-ignored so product photos you add stay on your machine.
+The header shows `Resources/headphones.png`, a WH-CH720N product photo. The photo is Sony's;
+this project is not affiliated with Sony.
 
 ## Debugging
 
