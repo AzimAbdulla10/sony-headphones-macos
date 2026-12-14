@@ -206,7 +206,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     private func handleTable2(_ p: [UInt8]) {
         switch p[0] {
-        case 0x37, 0x39 where p[1] == 0x00: // paired device list reply / notify
+        case 0x37 where p[1] == 0x00, 0x39 where p[1] == 0x00: // paired device list reply / notify
             let (list, playback) = PairedDevice.parseList(p)
             devices = list
             // Index of the playback device in the list, 1-based (0 = none).
