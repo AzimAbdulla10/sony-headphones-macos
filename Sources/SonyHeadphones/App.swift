@@ -43,10 +43,36 @@ struct PanelView: View {
             }
         }
         .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
+        .background(WindowFitter())
         .environment(\.colorScheme, .dark)
         .tint(Theme.accent)
         .onAppear { if !phones.connected { phones.connect() } }
+    }
+}
+
+/// The menu bar window grows when the content gets taller but never shrinks back,
+/// leaving empty space. This sits behind the content, takes its size, and resizes
+/// the window to match, keeping the top edge pinned under the menu bar.
+struct WindowFitter: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { FitView() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class FitView: NSView {
+        override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); fit() }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fit() }
+
+        private func fit() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, self.frame.height > 0 else { return }
+                let content = window.contentRect(forFrameRect: window.frame)
+                let height = self.frame.height
+                guard abs(content.height - height) > 0.5 else { return }
+                let target = NSRect(x: content.minX, y: content.maxY - height, width: content.width, height: height)
+                window.setFrame(window.frameRect(forContentRect: target), display: true)
+            }
+        }
     }
 }
 
