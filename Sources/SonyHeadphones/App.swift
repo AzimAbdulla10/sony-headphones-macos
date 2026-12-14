@@ -236,17 +236,23 @@ struct LinkStatus: View {
 /// The product photo: inside the app when built with scripts/build-app.sh, or straight
 /// from the repo's Resources folder under `swift run`. Falls back to the built-in drawing.
 struct ProductImage: View {
-    static let photo: NSImage? = {
-        if let url = Bundle.main.url(forResource: "headphones", withExtension: "png") {
+    /// The headphones alone, with the photo's gray background removed.
+    var cutout = false
+
+    private static let photo = load("headphones")
+    private static let cutoutPhoto = load("headphones-cutout")
+
+    private static func load(_ name: String) -> NSImage? {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png") {
             return NSImage(contentsOf: url)
         }
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Resources/headphones.png").standardized
+            .appendingPathComponent("../../Resources/\(name).png").standardized
         return NSImage(contentsOf: repo)
-    }()
+    }
 
     var body: some View {
-        if let photo = Self.photo {
+        if let photo = cutout ? Self.cutoutPhoto : Self.photo {
             Image(nsImage: photo).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
         } else {
             HeadphonesArt()
