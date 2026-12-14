@@ -53,11 +53,6 @@ struct PanelView: View {
                     ForEach(EQPreset.allCases) { Text($0.name).tag($0) }
                 }
 
-                Picker("Connection", selection: Binding(get: { phones.quality },
-                                                        set: { phones.quality = $0; phones.applyQuality() })) {
-                    ForEach(ConnectionQuality.allCases) { Text($0.name).tag($0) }
-                }
-
                 if !phones.devices.isEmpty {
                     Divider()
                     Text("Devices").font(.subheadline.bold())

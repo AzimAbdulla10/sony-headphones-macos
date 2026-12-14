@@ -63,11 +63,9 @@ enum Command {
     static let getBattery: [UInt8] = [0x22, 0x00]
     static let getNoise: [UInt8] = [0x66, 0x17]
     static let getEQ: [UInt8] = [0x56, 0x00]
-    // Multipoint. Sony groups opcodes as get=n, reply=n+1, set=n+2, notify=n+3 (n % 4 == 2).
-    // Seen from the headphones: 0x39 (device list notify) and 0x3D (playback device notify),
-    // so get/set below are inferred from that pattern, not confirmed.
-    static let getDevices: [UInt8] = [0x36, 0x00]
-    static let getPlayback: [UInt8] = [0x3A, 0x00]
+    // Multipoint. Seen from the headphones: 0x39 (device list) and 0x3D (playback device).
+    // Sony groups opcodes as get=n, reply=n+1, set=n+2, notify=n+3, so set is inferred, not confirmed.
+    // (0x36 is device info, not the device list; 0x3A gets no reply on a CH720N.)
     /// Same layout as the 0x3D notify: 3C 00 00 00 <17-byte "AA:BB:.." address>.
     static func setPlayback(_ address: String) -> [UInt8] { [0x3C, 0x00, 0x00, 0x00] + Array(address.utf8) }
 
@@ -80,21 +78,11 @@ enum Command {
     }
 
     static func setEQ(_ preset: EQPreset) -> [UInt8] { [0x58, 0x00, preset.rawValue, 0x00] }
-
-    /// Bluetooth connection quality (from Gadgetbridge's v2 implementation).
-    static let getConnectionQuality: [UInt8] = [0xE6, 0x02]
-    static func setConnectionQuality(_ q: ConnectionQuality) -> [UInt8] { [0xE8, 0x02, q.rawValue] }
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {
     case cancel = "Noise Cancelling", ambient = "Ambient Sound", off = "Off"
     var id: String { rawValue }
-}
-
-enum ConnectionQuality: UInt8, CaseIterable, Identifiable {
-    case sound = 0x00, stable = 0x01
-    var id: UInt8 { rawValue }
-    var name: String { self == .sound ? "Prioritize Sound Quality" : "Prioritize Stable Connection" }
 }
 
 enum EQPreset: UInt8, CaseIterable, Identifiable {
