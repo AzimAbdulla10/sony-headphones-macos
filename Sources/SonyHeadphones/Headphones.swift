@@ -12,10 +12,15 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var ambientLevel: Double = 20
     @Published var focusVoice = false
     @Published var eq: EQPreset = .off
+    /// EQ band levels from the headphones, -10...+10. Assumed order: 400, 1k, 2.5k, 6.3k, 16k, Clear Bass.
+    @Published var eqBands: [Int] = []
     @Published var log: [String] = []
     @Published var devices: [PairedDevice] = []
     @Published var playbackAddress: String?
     @Published var showLog = false
+    /// Which screen the panel shows.
+    @Published var page: Page = .main
+    enum Page { case main, equalizer }
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
@@ -189,6 +194,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
+            // 57/59 00 <preset> <count> <levels...>, each level 0...20 with 10 = 0 dB.
+            if p.count >= 4, p.count >= 4 + Int(p[3]) {
+                eqBands = p[4..<(4 + Int(p[3]))].map { Int($0) - 10 }
+            }
         default:
             break
         }

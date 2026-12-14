@@ -17,215 +17,288 @@ struct SonyHeadphonesApp: App {
     }
 }
 
+// MARK: - Theme (matches the Sony app's dark theme)
+
+enum Theme {
+    static let hero = Color(.sRGB, white: 101 / 255)          // same gray as the product photo background
+    static let background = Color(.sRGB, red: 18 / 255, green: 20 / 255, blue: 22 / 255)
+    static let card = Color(.sRGB, red: 51 / 255, green: 55 / 255, blue: 58 / 255)
+    static let text = Color(.sRGB, white: 0.92)
+    static let secondary = Color(.sRGB, white: 0.74)
+    static let ring = Color(.sRGB, white: 0.55)
+    static let accent = Color(.sRGB, red: 182 / 255, green: 194 / 255, blue: 1)
+    static let onAccent = Color(.sRGB, red: 30 / 255, green: 42 / 255, blue: 94 / 255)
+}
+
 // MARK: - Panel
 
 struct PanelView: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        VStack(spacing: 12) {
-            HeroCard(phones: phones)
-            if phones.connected {
-                NoiseCard(phones: phones)
-                EQCard(phones: phones)
-                if !phones.devices.isEmpty { DevicesCard(phones: phones) }
+        Group {
+            switch phones.page {
+            case .main: MainScreen(phones: phones)
+            case .equalizer: EqualizerScreen(phones: phones)
             }
-            if phones.showLog { LogCard(log: phones.log) }
-            Footer(phones: phones)
         }
-        .padding(14)
-        .frame(width: 340)
+        .frame(width: 360)
+        .background(Theme.background)
+        .environment(\.colorScheme, .dark)
+        .tint(Theme.accent)
         .onAppear { if !phones.connected { phones.connect() } }
     }
 }
 
-/// Rounded container used by every section.
-struct Card<Content: View>: View {
-    var title: String?
+struct MainScreen: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Hero(phones: phones)
+            VStack(spacing: 10) {
+                if phones.connected {
+                    NoiseCard(phones: phones)
+                    EQCard(phones: phones)
+                    if !phones.devices.isEmpty { DevicesCard(phones: phones) }
+                }
+                if phones.showLog { LogCard(log: phones.log) }
+            }
+            .padding(12)
+        }
+    }
+}
+
+/// Dark rounded card with a title and an optional chevron, like the Sony app's shortcuts.
+struct SonyCard<Content: View>: View {
+    let title: String
+    var chevron = false
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(title).font(.system(size: 14)).foregroundStyle(Theme.text)
+                Spacer()
+                if chevron {
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                }
             }
             content
         }
-        .padding(12)
+        .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
 // MARK: - Hero
 
-struct HeroCard: View {
+struct Hero: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        Card {
-            HStack(spacing: 14) {
-                HeadphonesArt().frame(width: 78, height: 78)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("WH-CH720N").font(.title3.weight(.semibold))
-                    HStack(spacing: 5) {
-                        Circle().fill(phones.connected ? Color.green : Color.secondary)
-                            .frame(width: 7, height: 7)
-                        Text(phones.connected ? "Connected" : phones.status)
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    if let b = phones.battery, phones.connected {
-                        BatteryBar(level: b, charging: phones.charging)
-                    } else if !phones.connected {
-                        Button("Connect") { phones.connect() }.controlSize(.small)
-                    }
+        VStack(spacing: 6) {
+            HStack { Spacer(); SettingsMenu(phones: phones) }
+            ProductImage().frame(width: 170, height: 150)
+            Text("WH-CH720N").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.text)
+            if phones.connected, let b = phones.battery {
+                HStack(spacing: 6) {
+                    BatteryGlyph(level: b, color: Theme.text).frame(width: 22, height: 11)
+                    Text("\(b)%").font(.system(size: 14)).foregroundStyle(Theme.text)
+                    if phones.charging { Image(systemName: "bolt.fill").font(.caption).foregroundStyle(Theme.text) }
                 }
-                Spacer(minLength: 0)
+            } else if !phones.connected {
+                Text(phones.status).font(.caption).foregroundStyle(Theme.text.opacity(0.8))
+                    .multilineTextAlignment(.center).padding(.horizontal, 20)
+                Button("Connect") { phones.connect() }
+                    .buttonStyle(PillStyle(filled: true)).padding(.top, 4)
             }
         }
+        .padding(.top, 8).padding(.bottom, 16)
+        .frame(maxWidth: .infinity)
+        .background(Theme.hero)
     }
 }
 
-struct BatteryBar: View {
-    let level: Int
-    let charging: Bool
+/// Your own product photo from Local/headphones.png if present (kept out of git),
+/// otherwise the built-in drawing.
+struct ProductImage: View {
+    static let photo: NSImage? = {
+        let candidates = [
+            FileManager.default.currentDirectoryPath + "/Local/headphones.png",
+            NSHomeDirectory() + "/Library/Application Support/SonyHeadphones/headphones.png",
+        ]
+        return candidates.lazy.compactMap { NSImage(contentsOfFile: $0) }.first
+    }()
 
     var body: some View {
-        HStack(spacing: 8) {
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(level <= 20 ? Color.orange : Color.green)
-                        .frame(width: g.size.width * CGFloat(min(max(level, 0), 100)) / 100)
-                }
-            }
-            .frame(width: 90, height: 6)
-            Text("\(level)%").font(.caption.monospacedDigit())
-            if charging { Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(.yellow) }
+        if let photo = Self.photo {
+            Image(nsImage: photo).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+        } else {
+            HeadphonesArt()
         }
     }
 }
 
-// MARK: - Noise control
+struct SettingsMenu: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        Menu {
+            Button("Refresh") { phones.refresh() }.disabled(!phones.connected)
+            Toggle("Show protocol log", isOn: $phones.showLog)
+            Divider()
+            if phones.connected {
+                Button("Disconnect from headphones") { phones.disconnect() }
+            } else {
+                Button("Connect to headphones") { phones.connect() }
+            }
+            Divider()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        } label: {
+            Image(systemName: "ellipsis").rotationEffect(.degrees(90))
+                .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.trailing, 14)
+    }
+}
+
+// MARK: - Ambient Sound Control
 
 struct NoiseCard: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        Card(title: "Noise control") {
-            HStack(spacing: 8) {
+        SonyCard(title: "Ambient Sound Control") {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(NoiseMode.allCases) { mode in
-                    Button {
+                    RoundOption(glyph: mode.glyph, label: mode.sonyName, selected: phones.noiseMode == mode) {
                         phones.noiseMode = mode
                         phones.applyNoise(announce: true)
-                    } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: mode.symbol).font(.system(size: 17, weight: .medium))
-                            Text(mode.shortName).font(.caption)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 56)
                     }
-                    .buttonStyle(TileStyle(selected: phones.noiseMode == mode))
                 }
             }
             if phones.noiseMode == .ambient {
-                HStack(spacing: 8) {
-                    Image(systemName: "speaker.wave.1").foregroundStyle(.secondary)
-                    Slider(value: $phones.ambientLevel, in: 1...20, step: 1) { editing in
-                        if !editing { phones.applyNoise() }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Text("Level").font(.caption).foregroundStyle(Theme.secondary)
+                        Slider(value: $phones.ambientLevel, in: 1...20, step: 1) { editing in
+                            if !editing { phones.applyNoise() }
+                        }
+                        Text("\(Int(phones.ambientLevel))").font(.caption.monospacedDigit())
+                            .foregroundStyle(Theme.text).frame(width: 20, alignment: .trailing)
                     }
-                    Text("\(Int(phones.ambientLevel))").font(.caption.monospacedDigit())
-                        .frame(width: 20, alignment: .trailing)
+                    Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
+                                                           set: { phones.focusVoice = $0; phones.applyNoise() }))
+                        .toggleStyle(.switch).controlSize(.small)
+                        .font(.system(size: 13)).foregroundStyle(Theme.text)
                 }
-                Toggle("Focus on voice", isOn: Binding(get: { phones.focusVoice },
-                                                       set: { phones.focusVoice = $0; phones.applyNoise() }))
-                    .toggleStyle(.switch).controlSize(.small).font(.callout)
+                .padding(.top, 2)
             }
         }
     }
 }
 
 extension NoiseMode {
-    var symbol: String {
-        switch self {
-        case .cancel: "shield.lefthalf.filled"
-        case .ambient: "ear"
-        case .off: "circle.slash"
-        }
+    var glyph: GlyphKind {
+        switch self { case .cancel: .noiseCancel; case .ambient: .ambient; case .off: .off }
     }
-    var shortName: String {
-        switch self {
-        case .cancel: "Noise Cancel"
-        case .ambient: "Ambient"
-        case .off: "Off"
-        }
+    var sonyName: String {
+        switch self { case .cancel: "Noise Canceling"; case .ambient: "Ambient Sound"; case .off: "Off" }
     }
 }
 
-// MARK: - Equalizer
+/// Circle button with a line icon and a label underneath.
+struct RoundOption: View {
+    let glyph: GlyphKind
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(selected ? Theme.accent : Color.clear)
+                    Circle().strokeBorder(selected ? Color.clear : Theme.ring, lineWidth: 2)
+                    Glyph(kind: glyph, color: selected ? Theme.onAccent : Theme.text).frame(width: 26, height: 26)
+                }
+                .frame(width: 46, height: 46)
+                Text(label).font(.system(size: 12)).foregroundStyle(Theme.text)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Equalizer card (opens the equalizer screen)
 
 struct EQCard: View {
     @ObservedObject var phones: Headphones
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
 
     var body: some View {
-        Card(title: "Equalizer") {
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(EQPreset.allCases) { preset in
-                    Button {
-                        phones.eq = preset
-                        phones.applyEQ()
-                    } label: {
-                        Text(preset.name).font(.caption).lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 26)
-                    }
-                    .buttonStyle(TileStyle(selected: phones.eq == preset, radius: 13))
+        Button { phones.page = .equalizer } label: {
+            SonyCard(title: "Equalizer", chevron: true) {
+                HStack(spacing: 10) {
+                    Glyph(kind: .eqSliders, color: Theme.accent).frame(width: 22, height: 22)
+                    Text(phones.eq.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                 }
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 2))
+                .padding(.horizontal, 30)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
-// MARK: - Devices
+// MARK: - Connect to 2 devices
 
 struct DevicesCard: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        Card(title: "Devices") {
-            VStack(spacing: 4) {
-                ForEach(phones.devices) { d in
+        let connected = phones.devices.filter(\.connected).sorted { $0.slot < $1.slot }
+        let others = phones.devices.filter { !$0.connected }
+        SonyCard(title: "Connect to 2 devices simultaneously") {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(connected) { d in
                     let playing = d.address == phones.playbackAddress
                     Button { phones.switchPlayback(to: d) } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: d.symbol)
-                                .font(.system(size: 15))
-                                .frame(width: 22)
-                                .foregroundStyle(d.connected ? Color.primary : Color.secondary)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(d.name).font(.callout)
-                                    .foregroundStyle(d.connected ? Color.primary : Color.secondary)
-                                Text(playing ? "Playing" : (d.connected ? "Connected" : "Not connected"))
-                                    .font(.caption2).foregroundStyle(playing ? Color.accentColor : Color.secondary)
-                            }
-                            Spacer()
-                            if playing {
-                                Image(systemName: "speaker.wave.2.fill").foregroundStyle(Color.accentColor)
-                            }
+                            Text("\(d.slot).").font(.system(size: 15, weight: .bold)).frame(width: 22, alignment: .leading)
+                            Image(systemName: "speaker.wave.2.fill").font(.system(size: 13))
+                                .frame(width: 22).opacity(playing ? 1 : 0)
+                            Text(d.name).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                            Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 6).padding(.horizontal, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(Theme.text)
+                        .padding(.vertical, 6).padding(.horizontal, 6)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(playing ? Theme.accent.opacity(0.12) : .clear))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(TileStyle(selected: playing, radius: 8, subtle: true))
-                    .disabled(!d.connected)
-                    .help(d.connected ? "Play audio from this device. Right-click for more." : "Right-click to connect")
-                    .contextMenu {
-                        if d.connected {
-                            Button("Disconnect") { phones.setConnected(d, false) }
-                        } else {
-                            Button("Connect") { phones.setConnected(d, true) }
+                    .buttonStyle(.plain)
+                    .help(playing ? "Playing audio" : "Play audio from this device")
+                    .contextMenu { Button("Disconnect") { phones.setConnected(d, false) } }
+                }
+                if !others.isEmpty {
+                    Text("Paired").font(.caption).foregroundStyle(Theme.secondary).padding(.top, 6)
+                    ForEach(others) { d in
+                        HStack {
+                            Text(d.name).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                            Spacer()
+                            Button("Connect") { phones.setConnected(d, true) }.buttonStyle(PillStyle(filled: false))
                         }
+                        .padding(.horizontal, 6)
                     }
                 }
             }
@@ -233,28 +306,16 @@ struct DevicesCard: View {
     }
 }
 
-extension PairedDevice {
-    /// Icon guessed from the device name; the headphones don't report a device type.
-    var symbol: String {
-        let n = name.lowercased()
-        if n.contains("macbook") { return "laptopcomputer" }
-        if n.contains("imac") || n.contains("pc") || n.contains("desktop") { return "desktopcomputer" }
-        if n.contains("ipad") || n.contains("tab") { return "ipad" }
-        if n.contains("tv") { return "tv" }
-        return "iphone"
-    }
-}
-
-// MARK: - Log and footer
+// MARK: - Log
 
 struct LogCard: View {
     let log: [String]
 
     var body: some View {
-        Card(title: "Protocol log") {
+        SonyCard(title: "Protocol log") {
             ScrollView {
                 Text(log.joined(separator: "\n"))
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
@@ -263,56 +324,18 @@ struct LogCard: View {
     }
 }
 
-struct Footer: View {
-    @ObservedObject var phones: Headphones
-
-    var body: some View {
-        HStack {
-            Button { phones.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                .help("Refresh")
-                .disabled(!phones.connected)
-            Spacer()
-            Menu {
-                Toggle("Show protocol log", isOn: $phones.showLog)
-                Divider()
-                if phones.connected {
-                    Button("Disconnect from headphones") { phones.disconnect() }
-                } else {
-                    Button("Connect to headphones") { phones.connect() }
-                }
-                Divider()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 4)
-    }
-}
-
 // MARK: - Styles
 
-/// Selectable tile: filled with the accent color when selected.
-struct TileStyle: ButtonStyle {
-    var selected: Bool
-    var radius: CGFloat = 10
-    var subtle = false
+struct PillStyle: ButtonStyle {
+    var filled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(selected && !subtle ? Color.white : Color.primary)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(selected
-                          ? (subtle ? Color.accentColor.opacity(0.15) : Color.accentColor)
-                          : Color.primary.opacity(subtle ? 0 : 0.06))
-            )
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 14).padding(.vertical, 5)
+            .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
+            .background(Capsule().fill(filled ? Theme.accent : Color.clear))
+            .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: filled ? 0 : 1.5))
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }

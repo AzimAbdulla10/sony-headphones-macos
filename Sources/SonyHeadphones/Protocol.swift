@@ -97,12 +97,14 @@ enum NoiseMode: String, CaseIterable, Identifiable {
 enum EQPreset: UInt8, CaseIterable, Identifiable {
     case off = 0x00, bright = 0x10, excited = 0x11, mellow = 0x12, relaxed = 0x13
     case vocal = 0x14, trebleBoost = 0x15, bassBoost = 0x16, speech = 0x17
+    case custom1 = 0xA1, custom2 = 0xA2
     var id: UInt8 { rawValue }
     var name: String {
         switch self {
         case .off: "Off"; case .bright: "Bright"; case .excited: "Excited"
         case .mellow: "Mellow"; case .relaxed: "Relaxed"; case .vocal: "Vocal"
         case .trebleBoost: "Treble Boost"; case .bassBoost: "Bass Boost"; case .speech: "Speech"
+        case .custom1: "Custom 1"; case .custom2: "Custom 2"
         }
     }
 }

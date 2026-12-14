@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Dev aid: `swift run SonyHeadphones --snapshot out.png [dark]` renders the panel with
+/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq]` renders the panel (or the equalizer screen) with
 /// sample data to a PNG and exits, so the UI can be checked without headphones.
 @MainActor
 enum Snapshot {
     static func runIfRequested() {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return }
-        let dark = args.contains("dark")
 
         let phones = Headphones()
         phones.connected = true
@@ -15,7 +14,9 @@ enum Snapshot {
         phones.battery = 72
         phones.noiseMode = .ambient
         phones.ambientLevel = 14
-        phones.eq = .bassBoost
+        phones.eq = .custom1
+        phones.eqBands = [3, 1, -2, 2, 5, 4]
+        if args.contains("eq") { phones.page = .equalizer }
         phones.devices = [
             PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "Azim's S23 Ultra", slot: 2),
             PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "Azim’s MacBook Air", slot: 1),
@@ -24,8 +25,6 @@ enum Snapshot {
         phones.playbackAddress = "AA:AA:AA:AA:AA:02"
 
         let view = PanelView(phones: phones)
-            .background(dark ? Color(white: 0.16) : Color(white: 0.95))
-            .environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         guard let cg = renderer.cgImage,

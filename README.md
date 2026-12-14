@@ -15,10 +15,15 @@ swift run
 
 - Battery level in the menu bar and panel
 - Noise control: Noise Cancelling, Ambient Sound (level, focus on voice), Off, with a distinct beep per mode
-- Equalizer presets
+- Equalizer screen with a graph of the curve and Clear Bass, plus preset list
 - Multipoint: see paired devices, switch which one plays, connect or disconnect (right-click)
+
+## Product photo
+
+The header shows `Local/headphones.png` if it exists (or `~/Library/Application Support/SonyHeadphones/headphones.png`),
+otherwise a built-in drawing. `Local/` is git-ignored so product photos you add stay on your machine.
 
 ## Debugging
 
 - Gear menu → **Show protocol log** shows the raw bytes sent and received (also printed to the terminal).
-- `swift run SonyHeadphones --snapshot out.png [dark]` renders the panel with sample data to a PNG.
+- `swift run SonyHeadphones --snapshot out.png [eq]` renders the panel (or equalizer screen) with sample data to a PNG.
