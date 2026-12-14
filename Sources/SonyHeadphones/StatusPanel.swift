@@ -109,16 +109,50 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
         case .ambient: "circle.dashed"
         case .off: nil
         }
-        let description = phones.connected ? "Sony headphones, \(phones.noiseMode.rawValue)" : "Sony headphones, not connected"
+        let level = phones.connected ? phones.battery : nil
+        let description = phones.connected
+            ? "Sony headphones, \(phones.noiseMode.rawValue)" + (level.map { ", \($0)% battery" } ?? "")
+            : "Sony headphones, not connected"
         let symbol = Self.icon(badge: phones.connected ? badge : nil, crossed: crossed, description: description)
-        button.image = phones.connected ? symbol : Self.dimmed(symbol)
-        button.imagePosition = .imageLeading
-        let text = phones.connected ? phones.battery.map { "\($0)%" } ?? "" : ""
-        // AppKit sits the digits 1 pt above the icon's centre line; lower them onto it.
-        button.attributedTitle = NSAttributedString(string: text, attributes: [
-            .font: NSFont.menuBarFont(ofSize: 0),
-            .baselineOffset: -1,
-        ])
+        button.image = !phones.connected ? Self.dimmed(symbol) : level.map { Self.withBattery(symbol, level: $0) } ?? symbol
+        button.imagePosition = .imageOnly
+        button.title = ""
+        button.toolTip = level.map { "\($0)% battery" }
+    }
+
+    /// The icon over a thin battery bar: a faint track filled to the level, orange at 20% and below.
+    /// Above 20% it stays a template so it follows the menu bar's colours; the orange needs a
+    /// coloured image, which draws the icon in the menu bar's label colour instead.
+    static func withBattery(_ icon: NSImage, level: Int) -> NSImage {
+        let low = level <= 20
+        let gap = 2.0, thickness = 2.0
+        let size = NSSize(width: icon.size.width, height: icon.size.height + gap + thickness)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let ink = low ? NSColor.labelColor : NSColor.black
+            let iconRect = NSRect(x: 0, y: gap + thickness, width: icon.size.width, height: icon.size.height)
+            if low {
+                // Tint the template icon with the label colour, in its own layer.
+                let tinted = NSImage(size: icon.size, flipped: false) { r in
+                    icon.draw(in: r)
+                    ink.set(); r.fill(using: .sourceAtop)
+                    return true
+                }
+                tinted.draw(in: iconRect)
+            } else {
+                icon.draw(in: iconRect)
+            }
+            let track = NSRect(x: 1, y: 0, width: rect.width - 2, height: thickness)
+            ink.withAlphaComponent(0.3).setFill()
+            NSBezierPath(roundedRect: track, xRadius: 1, yRadius: 1).fill()
+            var fill = track
+            fill.size.width = max(thickness, track.width * Double(min(max(level, 0), 100)) / 100)
+            (low ? NSColor.systemOrange : ink).setFill()
+            NSBezierPath(roundedRect: fill, xRadius: 1, yRadius: 1).fill()
+            return true
+        }
+        image.isTemplate = !low
+        image.accessibilityDescription = icon.accessibilityDescription
+        return image
     }
 
     /// Over-ear headphones, with a small mode badge cut into the bottom-right corner, or a
