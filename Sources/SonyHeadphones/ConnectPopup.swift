@@ -86,38 +86,43 @@ final class PopupModel: ObservableObject {
     @Published var charging = false
 }
 
+/// A slim pill with the headphones resting on it, their top sticking out above the edge.
 struct ConnectCard: View {
-    static let shadowRoom: CGFloat = 24
-    static let windowSize = NSSize(width: 300 + 2 * shadowRoom, height: 88 + 2 * shadowRoom)
+    static let shadowRoom: CGFloat = 24 // also leaves room for the headphones above the pill
+    static let windowSize = NSSize(width: 300 + 2 * shadowRoom, height: 64 + 2 * shadowRoom)
 
     @ObservedObject var model: PopupModel
     var onTap: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 14) {
-            ProductImage()
-                .padding(4)
-                .frame(width: 60, height: 60)
-                .background(Theme.hero, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
-                Text("WH-CH720N").font(.system(size: 16, weight: .bold))
-                Text("Connected").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+        HStack(spacing: 12) {
+            ProductImage(cutout: true)
+                .frame(width: 55, height: 74)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+                .frame(width: 50, height: 64, alignment: .bottomLeading)
+                .offset(y: -5)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("WH-CH720N").font(.system(size: 14, weight: .semibold))
+                Text("Connected").font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)
             if let b = model.battery {
                 HStack(spacing: 6) {
                     BatteryGlyph(level: b, color: Theme.text).frame(width: 22, height: 11)
-                    Text("\(b)%").font(.system(size: 14, weight: .medium))
+                    Text("\(b)%").font(.system(size: 13, weight: .medium))
                     if model.charging { Image(systemName: "bolt.fill").font(.caption) }
                 }
             }
         }
         .foregroundStyle(Theme.text)
-        .padding(14)
-        .frame(width: 300, height: 88)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
-        .contentShape(Rectangle())
+        .padding(.leading, 14).padding(.trailing, 18)
+        .frame(width: 300, height: 64)
+        .background(
+            Capsule().fill(Theme.raised)
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.3), radius: 17, y: 7)
+        )
+        .contentShape(Capsule())
         .onTapGesture(perform: onTap)
         .offset(y: model.visible ? 0 : 40)
         .opacity(model.visible ? 1 : 0)
