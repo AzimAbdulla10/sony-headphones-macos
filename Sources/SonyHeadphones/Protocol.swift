@@ -7,7 +7,8 @@ enum MDR {
     static let end: UInt8 = 0x3C
     static let escape: UInt8 = 0x3D
 
-    static let typeData: UInt8 = 0x0C
+    static let typeData: UInt8 = 0x0C   // command table 1
+    static let typeData2: UInt8 = 0x0E  // command table 2 (multipoint etc.)
     static let typeAck: UInt8 = 0x01
 
     struct Frame {
@@ -63,11 +64,6 @@ enum Command {
     static let getBattery: [UInt8] = [0x22, 0x00]
     static let getNoise: [UInt8] = [0x66, 0x17]
     static let getEQ: [UInt8] = [0x56, 0x00]
-    // Multipoint. Seen from the headphones: 0x39 (device list) and 0x3D (playback device).
-    // Sony groups opcodes as get=n, reply=n+1, set=n+2, notify=n+3, so set is inferred, not confirmed.
-    // (0x36 is device info, not the device list; 0x3A gets no reply on a CH720N.)
-    /// Same layout as the 0x3D notify: 3C 00 00 00 <17-byte "AA:BB:.." address>.
-    static func setPlayback(_ address: String) -> [UInt8] { [0x3C, 0x00, 0x00, 0x00] + Array(address.utf8) }
 
     static func setNoise(_ mode: NoiseMode, ambientLevel: UInt8, focusVoice: Bool) -> [UInt8] {
         switch mode {
@@ -78,6 +74,19 @@ enum Command {
     }
 
     static func setEQ(_ preset: EQPreset) -> [UInt8] { [0x58, 0x00, preset.rawValue, 0x00] }
+}
+
+/// Command table 2 (sent with message type 0x0E). Layouts from Sony Headphones Connect's
+/// V2MultipointRepository / V2SourceSwitchControlRepository.
+enum Command2 {
+    /// Paired device list. Reply 0x37 / notify 0x39.
+    static let getDevices: [UInt8] = [0x36, 0x00]
+    /// Make a connected device the playback (audio source) device.
+    static func switchPlayback(_ address: String) -> [UInt8] { [0x3C, 0x01] + Array(address.utf8) }
+    /// action: 0 disconnect, 1 connect, 2 unpair. Result arrives as notify 0x3D.
+    static func connectionControl(_ action: UInt8, _ address: String) -> [UInt8] {
+        [0x3C, 0x00, action] + Array(address.utf8)
+    }
 }
 
 enum NoiseMode: String, CaseIterable, Identifiable {
@@ -105,10 +114,10 @@ struct PairedDevice: Identifiable, Equatable {
     let connected: Bool
     var id: String { address }
 
-    /// Layout seen from a WH-CH720N:
-    /// 39 00 <count> then per device: <17-byte "AA:BB:.." address> <flag> <name length> <name UTF-8>
-    static func parseList(_ p: [UInt8]) -> [PairedDevice] {
-        guard p.count >= 3 else { return [] }
+    /// 37/39 00 <count> then per device: <17-byte "AA:BB:.." address> <connected> <name length> <name UTF-8>,
+    /// then one byte: the playback device ("playbackrightDevice").
+    static func parseList(_ p: [UInt8]) -> (devices: [PairedDevice], playback: UInt8?) {
+        guard p.count >= 3 else { return ([], nil) }
         var out: [PairedDevice] = []
         var i = 3
         for _ in 0..<Int(p[2]) {
@@ -123,6 +132,6 @@ struct PairedDevice: Identifiable, Equatable {
                                     connected: flag == 1))
             i += len
         }
-        return out
+        return (out, i < p.count ? p[i] : nil)
     }
 }

@@ -27,7 +27,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var rx: [UInt8] = []
     private var seq: UInt8 = 0
     private var announceNext = false
-    private var queue: [[UInt8]] = []
+    private var queue: [(type: UInt8, payload: [UInt8])] = []
     private var awaitingAck = false
     private var sentCount = 0
 
@@ -107,6 +107,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         send(Command.getBattery)
         send(Command.getNoise)
         send(Command.getEQ)
+        send(Command2.getDevices, type: MDR.typeData2)
     }
 
     /// `announce`: beep for the new mode once the headphones confirm it.
@@ -128,21 +129,27 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         appendLog("--- probe queued ---")
     }
 
-    func switchPlayback(to device: PairedDevice) { send(Command.setPlayback(device.address)) }
+    func switchPlayback(to device: PairedDevice) {
+        send(Command2.switchPlayback(device.address), type: MDR.typeData2)
+    }
+
+    func setConnected(_ device: PairedDevice, _ connect: Bool) {
+        send(Command2.connectionControl(connect ? 1 : 0, device.address), type: MDR.typeData2)
+    }
 
 
     /// The headphones drop a command sent before they've ACKed the previous one,
     /// so commands go out one at a time.
-    private func send(_ payload: [UInt8]) {
-        queue.append(payload)
+    private func send(_ payload: [UInt8], type: UInt8 = MDR.typeData) {
+        queue.append((type, payload))
         pump()
     }
 
     private func pump() {
         guard let channel, !awaitingAck, !queue.isEmpty else { return }
-        let payload = queue.removeFirst()
-        var bytes = MDR.encode(type: MDR.typeData, seq: seq, payload: payload)
-        appendLog("→ " + hex(payload))
+        let (type, payload) = queue.removeFirst()
+        var bytes = MDR.encode(type: type, seq: seq, payload: payload)
+        appendLog((type == MDR.typeData2 ? "→2 " : "→ ") + hex(payload))
         awaitingAck = true
         channel.writeSync(&bytes, length: UInt16(bytes.count))
         let sent = sentCount &+ 1
@@ -172,8 +179,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         }
         ack(frame.seq)
         let p = frame.payload
-        appendLog("← " + hex(p))
+        appendLog((frame.type == MDR.typeData2 ? "←2 " : "← ") + hex(p))
         guard p.count >= 2 else { return }
+        if frame.type == MDR.typeData2 { handleTable2(p); return }
         switch p[0] {
         case 0x01: // init reply
             refresh()
@@ -191,10 +199,21 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
-        case 0x39: // paired device list (sent by the headphones unprompted)
-            devices = PairedDevice.parseList(p)
-        case 0x3D: // current playback device
-            if p.count >= 21 { playbackAddress = String(decoding: p[4..<21], as: UTF8.self) }
+        default:
+            break
+        }
+    }
+
+    private func handleTable2(_ p: [UInt8]) {
+        switch p[0] {
+        case 0x37, 0x39 where p[1] == 0x00: // paired device list reply / notify
+            let (list, playback) = PairedDevice.parseList(p)
+            devices = list
+            // Index of the playback device in the list, 1-based (0 = none).
+            if let n = playback, n >= 1, Int(n) <= list.count { playbackAddress = list[Int(n) - 1].address }
+            else { playbackAddress = nil }
+        case 0x3D: // connection-control / source-switch result: re-read the list
+            send(Command2.getDevices, type: MDR.typeData2)
         default:
             break
         }

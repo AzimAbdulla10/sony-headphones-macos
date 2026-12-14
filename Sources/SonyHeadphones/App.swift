@@ -68,7 +68,14 @@ struct PanelView: View {
                         }.contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .disabled(!d.connected)
-                        .help("Make this the playback device (experimental)")
+                        .help("Make this the playback device")
+                        .contextMenu {
+                            if d.connected {
+                                Button("Disconnect") { phones.setConnected(d, false) }
+                            } else {
+                                Button("Connect") { phones.setConnected(d, true) }
+                            }
+                        }
                     }
                 }
 
