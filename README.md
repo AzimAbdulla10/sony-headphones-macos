@@ -29,7 +29,7 @@ For development, `swift run` runs it straight from the source folder.
 - A popup at the bottom of the screen when the headphones connect, with their battery
   (⋮ → **Show popup when connected** turns it off)
 - Battery level in the menu bar and panel
-- Noise control: Noise Cancelling, Ambient Sound (level, focus on voice), Off, with a distinct beep per mode
+- Noise control: Noise Cancelling, Ambient Sound (level, focus on voice), Off
 - Equalizer screen with a graph of the curve and Clear Bass, plus preset list
 - Multipoint: the Playing on row opens your paired devices; switch which one plays, connect or
   disconnect (right-click)

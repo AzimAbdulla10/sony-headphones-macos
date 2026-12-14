@@ -388,7 +388,7 @@ struct ModeSwitch: View {
                 ForEach(NoiseMode.allCases) { mode in
                     Button {
                         phones.noiseMode = mode
-                        phones.applyNoise(announce: true)
+                        phones.applyNoise()
                     } label: {
                         Glyph(kind: mode.glyph, color: mode == phones.noiseMode ? Theme.onAccent : Theme.text)
                             .frame(width: 24, height: 24)
