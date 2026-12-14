@@ -6,36 +6,25 @@ struct EqualizerScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Button { phones.page = .main } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
-                        .frame(width: 28, height: 28).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                Text("Equalizer").font(.system(size: 18, weight: .bold))
-                Spacer()
-            }
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 12).padding(.vertical, 12)
-            .background(Theme.hero)
+            ScreenHeader(title: "Equalizer") { phones.page = .main }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 SonyCard(title: phones.eq.name) {
-                    EQGraph(bands: phones.eqBands).frame(height: 170)
+                    EQGraph(bands: phones.eqBands).frame(height: 140)
                 }
                 SonyCard(title: "Presets") {
-                    VStack(spacing: 0) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 0) {
                         ForEach(EQPreset.allCases) { preset in
                             Button {
                                 phones.eq = preset
                                 phones.applyEQ()
                             } label: {
-                                HStack {
-                                    Text(preset.name).font(.system(size: 14)).foregroundStyle(Theme.text)
-                                    Spacer()
+                                HStack(spacing: 8) {
                                     RadioDot(selected: phones.eq == preset)
+                                    Text(preset.name).font(.system(size: 13)).foregroundStyle(Theme.text).lineLimit(1)
+                                    Spacer(minLength: 0)
                                 }
-                                .padding(.vertical, 7)
+                                .padding(.vertical, 6)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -43,7 +32,7 @@ struct EqualizerScreen: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(10)
         }
     }
 }
@@ -56,7 +45,7 @@ struct RadioDot: View {
             Circle().strokeBorder(selected ? Theme.accent : Theme.ring, lineWidth: 2)
             if selected { Circle().fill(Theme.accent).padding(5) }
         }
-        .frame(width: 20, height: 20)
+        .frame(width: 18, height: 18)
     }
 }
 

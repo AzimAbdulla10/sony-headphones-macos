@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq]` renders the panel (or the equalizer screen) with
+/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq|ambient]` renders the panel (or a detail screen) with
 /// sample data to a PNG and exits, so the UI can be checked without headphones.
 @MainActor
 enum Snapshot {
@@ -17,6 +17,7 @@ enum Snapshot {
         phones.eq = .custom1
         phones.eqBands = [3, 1, -2, 2, 5, 4]
         if args.contains("eq") { phones.page = .equalizer }
+        if args.contains("ambient") { phones.page = .ambient }
         phones.devices = [
             PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "Azim's S23 Ultra", slot: 2),
             PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "Azim’s MacBook Air", slot: 1),

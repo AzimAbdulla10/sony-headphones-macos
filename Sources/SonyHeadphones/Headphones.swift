@@ -20,7 +20,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var showLog = false
     /// Which screen the panel shows.
     @Published var page: Page = .main
-    enum Page { case main, equalizer }
+    enum Page { case main, ambient, equalizer }
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([

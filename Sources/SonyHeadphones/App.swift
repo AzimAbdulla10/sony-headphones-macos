@@ -39,6 +39,7 @@ struct PanelView: View {
         Group {
             switch phones.page {
             case .main: MainScreen(phones: phones)
+            case .ambient: AmbientScreen(phones: phones)
             case .equalizer: EqualizerScreen(phones: phones)
             }
         }
@@ -82,7 +83,7 @@ struct MainScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             Hero(phones: phones)
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 if phones.connected {
                     NoiseCard(phones: phones)
                     EQCard(phones: phones)
@@ -90,7 +91,7 @@ struct MainScreen: View {
                 }
                 if phones.showLog { LogCard(log: phones.log) }
             }
-            .padding(12)
+            .padding(10)
         }
     }
 }
@@ -99,23 +100,51 @@ struct MainScreen: View {
 struct SonyCard<Content: View>: View {
     let title: String
     var chevron = false
+    /// When set, the title row is a button that opens a detail screen.
+    var open: (() -> Void)? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            let header = HStack {
                 Text(title).font(.system(size: 14)).foregroundStyle(Theme.text)
                 Spacer()
-                if chevron {
+                if chevron || open != nil {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.secondary)
                 }
             }
+            if let open {
+                Button(action: open) { header.contentShape(Rectangle()) }.buttonStyle(.plain)
+            } else {
+                header
+            }
             content
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// Gray title bar with a back arrow, for the detail screens.
+struct ScreenHeader: View {
+    let title: String
+    let back: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: back) {
+                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Text(title).font(.system(size: 17, weight: .bold))
+            Spacer()
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(Theme.hero)
     }
 }
 
@@ -126,9 +155,8 @@ struct Hero: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack { Spacer(); SettingsMenu(phones: phones) }
-            ProductImage().frame(width: 170, height: 150)
-            Text("WH-CH720N").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.text)
+            ProductImage().frame(width: 125, height: 110)
+            Text("WH-CH720N").font(.system(size: 21, weight: .bold)).foregroundStyle(Theme.text)
             if phones.connected, let b = phones.battery {
                 HStack(spacing: 6) {
                     BatteryGlyph(level: b, color: Theme.text).frame(width: 22, height: 11)
@@ -142,8 +170,9 @@ struct Hero: View {
                     .buttonStyle(PillStyle(filled: true)).padding(.top, 4)
             }
         }
-        .padding(.top, 8).padding(.bottom, 16)
+        .padding(.top, 12).padding(.bottom, 14)
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 12) }
         .background(Theme.hero)
     }
 }
@@ -200,32 +229,57 @@ struct NoiseCard: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        SonyCard(title: "Ambient Sound Control") {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(NoiseMode.allCases) { mode in
-                    RoundOption(glyph: mode.glyph, label: mode.sonyName, selected: phones.noiseMode == mode) {
-                        phones.noiseMode = mode
-                        phones.applyNoise(announce: true)
-                    }
+        SonyCard(title: "Ambient Sound Control", open: { phones.page = .ambient }) {
+            ModeButtons(phones: phones)
+        }
+    }
+}
+
+struct ModeButtons: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(NoiseMode.allCases) { mode in
+                RoundOption(glyph: mode.glyph, label: mode.sonyName, selected: phones.noiseMode == mode) {
+                    phones.noiseMode = mode
+                    phones.applyNoise(announce: true)
                 }
             }
-            if phones.noiseMode == .ambient {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        Text("Level").font(.caption).foregroundStyle(Theme.secondary)
-                        Slider(value: $phones.ambientLevel, in: 1...20, step: 1) { editing in
-                            if !editing { phones.applyNoise() }
+        }
+    }
+}
+
+/// Full Ambient Sound Control screen, opened from the card's chevron as in Sony's app.
+/// The level and Focus on Voice stay visible (dimmed outside Ambient) so the height never changes.
+struct AmbientScreen: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Ambient Sound Control") { phones.page = .main }
+            VStack(spacing: 8) {
+                SonyCard(title: "Mode") { ModeButtons(phones: phones) }
+                SonyCard(title: "Ambient Sound") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            Text("Level").font(.caption).foregroundStyle(Theme.secondary)
+                            Slider(value: $phones.ambientLevel, in: 1...20, step: 1) { editing in
+                                if !editing { phones.applyNoise() }
+                            }
+                            Text("\(Int(phones.ambientLevel))").font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.text).frame(width: 20, alignment: .trailing)
                         }
-                        Text("\(Int(phones.ambientLevel))").font(.caption.monospacedDigit())
-                            .foregroundStyle(Theme.text).frame(width: 20, alignment: .trailing)
+                        Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
+                                                               set: { phones.focusVoice = $0; phones.applyNoise() }))
+                            .toggleStyle(.switch).controlSize(.small)
+                            .font(.system(size: 13)).foregroundStyle(Theme.text)
                     }
-                    Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
-                                                           set: { phones.focusVoice = $0; phones.applyNoise() }))
-                        .toggleStyle(.switch).controlSize(.small)
-                        .font(.system(size: 13)).foregroundStyle(Theme.text)
+                    .disabled(phones.noiseMode != .ambient)
+                    .opacity(phones.noiseMode == .ambient ? 1 : 0.4)
                 }
-                .padding(.top, 2)
             }
+            .padding(10)
         }
     }
 }
