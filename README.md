@@ -11,4 +11,14 @@ Pair the headphones in System Settings, then:
 swift run
 ```
 
-The panel has a protocol log showing raw bytes sent and received, for debugging.
+## Features
+
+- Battery level in the menu bar and panel
+- Noise control: Noise Cancelling, Ambient Sound (level, focus on voice), Off, with a distinct beep per mode
+- Equalizer presets
+- Multipoint: see paired devices, switch which one plays, connect or disconnect (right-click)
+
+## Debugging
+
+- Gear menu → **Show protocol log** shows the raw bytes sent and received (also printed to the terminal).
+- `swift run SonyHeadphones --snapshot out.png [dark]` renders the panel with sample data to a PNG.

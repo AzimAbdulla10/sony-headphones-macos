@@ -15,6 +15,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var log: [String] = []
     @Published var devices: [PairedDevice] = []
     @Published var playbackAddress: String?
+    @Published var showLog = false
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
@@ -117,17 +118,6 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func applyEQ() { send(Command.setEQ(eq)) }
-
-    /// Debug: sends read-only "get" requests (opcode % 4 == 2) with a range of sub-types
-    /// and logs whatever answers, to find commands this model supports.
-    func probe() {
-        appendLog("--- probe start ---")
-        for op: UInt8 in [0x36, 0x3A, 0xE6, 0x96, 0xB6, 0xD6] {
-            for sub: UInt8 in 0x00...0x03 { send([op, sub]) }
-        }
-        send([0xD6, 0xD1])
-        appendLog("--- probe queued ---")
-    }
 
     func switchPlayback(to device: PairedDevice) {
         send(Command2.switchPlayback(device.address), type: MDR.typeData2)
