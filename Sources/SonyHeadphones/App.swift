@@ -285,12 +285,46 @@ struct ProductImage: View {
         return NSImage(contentsOf: repo)
     }
 
+    @Environment(\.displayScale) private var displayScale
+
     var body: some View {
         if let photo = cutout ? Self.cutoutPhoto : Self.photo {
-            Image(nsImage: photo).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            GeometryReader { g in
+                let image = Self.scaled(photo, toFit: g.size, scale: displayScale)
+                // Centred, but on whole pixels: half a pixel off and it gets smeared.
+                Image(nsImage: image)
+                    .offset(x: snap((g.size.width - image.size.width) / 2),
+                            y: snap((g.size.height - image.size.height) / 2))
+            }
         } else {
             HeadphonesArt()
         }
+    }
+
+    private func snap(_ points: CGFloat) -> CGFloat { (points * displayScale).rounded(.down) / displayScale }
+
+    @MainActor private static var cache: [String: NSImage] = [:]
+
+    /// The photo scaled down ahead of time to the exact pixels it fills on screen. Drawn
+    /// straight from the full-size photo at a small fraction of its size, most of its pixels
+    /// get skipped rather than blended, so the edges and lettering come out jagged.
+    @MainActor private static func scaled(_ image: NSImage, toFit box: CGSize, scale: CGFloat) -> NSImage {
+        guard box.width > 0, box.height > 0, image.size.width > 0, image.size.height > 0 else { return image }
+        let fit = min(box.width / image.size.width, box.height / image.size.height)
+        let width = max(Int((image.size.width * fit * scale).rounded()), 1)
+        let height = max(Int((image.size.height * fit * scale).rounded()), 1)
+        let key = "\(ObjectIdentifier(image).hashValue) \(width)x\(height)"
+        if let hit = cache[key] { return hit }
+        guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: source.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let pixels = context.makeImage() else { return image }
+        let result = NSImage(cgImage: pixels, size: CGSize(width: CGFloat(width) / scale, height: CGFloat(height) / scale))
+        cache[key] = result
+        return result
     }
 }
 
