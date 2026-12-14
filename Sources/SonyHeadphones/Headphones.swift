@@ -28,6 +28,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var rx: [UInt8] = []
     private var seq: UInt8 = 0
     private var announceNext = false
+    private var queue: [[UInt8]] = []
+    private var awaitingAck = false
+    private var sentCount = 0
 
     func connect() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
@@ -93,6 +96,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     func disconnect() {
         channel?.close()
         channel = nil
+        queue.removeAll()
+        awaitingAck = false
         connected = false
         status = "Disconnected"
     }
@@ -120,12 +125,29 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     func applyQuality() { send(Command.setConnectionQuality(quality)) }
 
+    /// The headphones drop a command sent before they've ACKed the previous one,
+    /// so commands go out one at a time.
     private func send(_ payload: [UInt8]) {
-        guard let channel else { return }
+        queue.append(payload)
+        pump()
+    }
+
+    private func pump() {
+        guard let channel, !awaitingAck, !queue.isEmpty else { return }
+        let payload = queue.removeFirst()
         var bytes = MDR.encode(type: MDR.typeData, seq: seq, payload: payload)
-        seq ^= 1
         appendLog("→ " + hex(payload))
+        awaitingAck = true
         channel.writeSync(&bytes, length: UInt16(bytes.count))
+        let sent = sentCount &+ 1
+        sentCount = sent
+        // Don't stall forever if an ACK goes missing.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.awaitingAck, self.sentCount == sent else { return }
+            self.appendLog("(no ACK, moving on)")
+            self.awaitingAck = false
+            self.pump()
+        }
     }
 
     private func ack(_ frameSeq: UInt8) {
@@ -136,7 +158,12 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     // MARK: Incoming
 
     private func handle(_ frame: MDR.Frame) {
-        if frame.type == MDR.typeAck { seq = 1 - frame.seq; return }
+        if frame.type == MDR.typeAck {
+            seq = 1 - frame.seq
+            awaitingAck = false
+            pump()
+            return
+        }
         ack(frame.seq)
         let p = frame.payload
         appendLog("← " + hex(p))
@@ -201,6 +228,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         Task { @MainActor in
             self.connected = false
             self.channel = nil
+            self.queue.removeAll()
+            self.awaitingAck = false
             self.status = "Disconnected"
         }
     }
