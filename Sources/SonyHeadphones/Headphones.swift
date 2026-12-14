@@ -1,18 +1,19 @@
-import Foundation
+import AppKit
 import IOBluetooth
 
 /// Talks to a paired WH-CH720N over RFCOMM (Bluetooth Classic).
 @MainActor
 final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelegate {
-    @Published var status = "Not connected"
-    @Published var connected = false
+    @Published var link: Link = .notConnected
+    /// The user chose Disconnect: no automatic reconnecting until they choose Connect.
+    @Published private(set) var manualDisconnect = false
     @Published var battery: Int?
     @Published var charging = false
     @Published var noiseMode: NoiseMode = .cancel
     @Published var ambientLevel: Double = 20
     @Published var focusVoice = false
     @Published var eq: EQPreset = .off
-    /// EQ band levels from the headphones, -10...+10. Assumed order: 400, 1k, 2.5k, 6.3k, 16k, Clear Bass.
+    /// EQ band levels from the headphones, -10...+10, in the order 400, 1k, 2.5k, 6.3k, 16k, Clear Bass.
     @Published var eqBands: [Int] = []
     @Published var log: [String] = []
     @Published var devices: [PairedDevice] = []
@@ -21,6 +22,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Which screen the panel shows.
     @Published var page: Page = .main
     enum Page { case main, ambient, equalizer }
+
+    enum Link: Equatable { case connected, connecting, notConnected, notPaired, bluetoothOff, failed }
+    var connected: Bool { link == .connected }
 
     /// Sony's v2 control service.
     private let serviceUUID = IOBluetoothSDPUUID(bytes: [UInt8]([
@@ -40,27 +44,129 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var awaitingAck = false
     private var sentCount = 0
 
+    // Connection bookkeeping
+    private var attempt = 0
+    /// Bumped whenever a pending timeout should be ignored.
+    private var stepGeneration = 0
+    private var sleeping = false
+    private var reconnectAfterWake = false
+    private var observers: [Any] = []
+
+    /// `autoConnect: false` for previews, which must not touch Bluetooth.
+    init(autoConnect: Bool = true) {
+        super.init()
+        if autoConnect { DispatchQueue.main.async { self.start() } }
+    }
+
+    // MARK: Connecting
+
+    private func start() {
+        autoAttach(reason: "launch")
+        // Fires whenever a Bluetooth device connects to the Mac (and once now for those already connected).
+        observers.append(IOBluetoothDevice.register(forConnectNotifications: self,
+                                                    selector: #selector(deviceConnected(_:device:))) as Any)
+        let center = NSWorkspace.shared.notificationCenter
+        observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.willSleep() }
+        })
+        observers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.didWake() }
+        })
+        // Self-heal: keep trying while the headphones are connected to the Mac but the app isn't.
+        observers.append(Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.autoAttach(reason: "periodic check") }
+        })
+    }
+
+    /// The Connect button: also brings up the headphones' Bluetooth connection if needed.
     func connect() {
-        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        guard let dev = paired.first(where: { ($0.name ?? "").contains("CH720N") }) else {
-            status = "No paired WH-CH720N found. Pair it in System Settings first."
-            return
+        manualDisconnect = false
+        guard link != .connected, link != .connecting else { return }
+        switch lookup() {
+        case .bluetoothOff: link = .bluetoothOff
+        case .notPaired: link = .notPaired
+        case .found(let dev): attach(dev)
         }
+    }
+
+    func disconnect() {
+        manualDisconnect = true
+        drop()
+        link = .notConnected
+    }
+
+    func panelOpened() { autoAttach(reason: "panel opened") }
+
+    private enum Lookup { case found(IOBluetoothDevice), notPaired, bluetoothOff }
+
+    private nonisolated static func isOurs(_ name: String?) -> Bool { (name ?? "").contains("CH720N") }
+
+    private func lookup() -> Lookup {
+        guard IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON else { return .bluetoothOff }
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        guard let dev = paired.first(where: { Self.isOurs($0.name) }) else { return .notPaired }
+        return .found(dev)
+    }
+
+    /// Connect without being asked, but only to headphones macOS already has connected,
+    /// and never after the user chose Disconnect.
+    private func autoAttach(reason: String) {
+        guard !manualDisconnect, !sleeping, link != .connected, link != .connecting else { return }
+        switch lookup() {
+        case .bluetoothOff: link = .bluetoothOff
+        case .notPaired: link = .notPaired
+        case .found(let dev):
+            if dev.isConnected() {
+                appendLog("Connecting automatically (\(reason))")
+                attach(dev)
+            } else {
+                link = .notConnected
+            }
+        }
+    }
+
+    @objc private nonisolated func deviceConnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+        guard Self.isOurs(device.name) else { return }
+        Task { @MainActor in
+            // The control service comes up a moment after the Bluetooth connection.
+            try? await Task.sleep(for: .seconds(2.5))
+            self.autoAttach(reason: "headphones connected to the Mac")
+        }
+    }
+
+    private func attach(_ dev: IOBluetoothDevice) {
         device = dev
-        status = "Connecting to \(dev.name ?? "headphones")…"
+        link = .connecting
+        attempt = 0
         appendLog("Found \(dev.name ?? "?") \(dev.addressString ?? ""), connected=\(dev.isConnected())")
-        if !dev.isConnected() { appendLog("openConnection → \(dev.openConnection())") }
-        logServices(dev, label: "Cached")
+        if dev.isConnected() {
+            openService(dev)
+        } else {
+            let r = dev.openConnection(self) // finishes in connectionComplete
+            appendLog("openConnection → \(r)")
+            if r != kIOReturnSuccess { link = .failed } else { startTimeout(15) }
+        }
+    }
+
+    /// Called by IOBluetooth when `openConnection(self)` finishes.
+    @objc nonisolated func connectionComplete(_ device: IOBluetoothDevice, status: IOReturn) {
+        Task { @MainActor in
+            guard self.link == .connecting else { return }
+            self.appendLog("Bluetooth connection: \(status == kIOReturnSuccess ? "up" : "failed (\(status))")")
+            guard status == kIOReturnSuccess, let dev = self.device else { self.fail(); return }
+            self.stepGeneration += 1
+            try? await Task.sleep(for: .seconds(2.5))
+            if self.link == .connecting { self.openService(dev) }
+        }
+    }
+
+    private func openService(_ dev: IOBluetoothDevice) {
+        if attempt == 0 { logServices(dev, label: "Cached") }
         if dev.getServiceRecord(for: serviceUUID) != nil {
-            appendLog("Sony service in cache, opening channel")
             openChannel(on: dev)
         } else {
-            let r = dev.performSDPQuery(self, uuids: [serviceUUID])
-            appendLog("performSDPQuery → \(r)")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-                guard let self, !self.connected, self.status.hasPrefix("Connecting") else { return }
-                self.status = "Timed out. Open the protocol log and send it over."
-            }
+            appendLog("performSDPQuery → \(dev.performSDPQuery(self, uuids: [serviceUUID]))")
+            startTimeout(10)
         }
     }
 
@@ -77,6 +183,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Called by IOBluetooth when the SDP query finishes.
     @objc nonisolated func sdpQueryComplete(_ device: IOBluetoothDevice, status: IOReturn) {
         Task { @MainActor in
+            guard self.link == .connecting else { return }
             self.appendLog("SDP complete, status \(status)")
             self.logServices(device, label: "SDP")
             self.openChannel(on: device)
@@ -84,30 +191,96 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     private func openChannel(on dev: IOBluetoothDevice) {
-        guard let record = dev.getServiceRecord(for: serviceUUID) else {
-            status = "Sony control service not found on device."
-            return
-        }
         var channelID: BluetoothRFCOMMChannelID = 0
-        guard record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess else {
-            status = "Could not read RFCOMM channel."
+        guard let record = dev.getServiceRecord(for: serviceUUID),
+              record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess else {
+            appendLog("Sony control service not found")
+            retryOrFail()
             return
         }
         var ch: IOBluetoothRFCOMMChannel?
         appendLog("Opening RFCOMM channel \(channelID)")
         let r = dev.openRFCOMMChannelAsync(&ch, withChannelID: channelID, delegate: self)
         appendLog("openRFCOMMChannelAsync → \(r)")
-        if r != kIOReturnSuccess { status = "RFCOMM open failed (\(r))." }
         channel = ch
+        if r == kIOReturnSuccess {
+            // The open can hang when it races a fresh Bluetooth connection.
+            startTimeout(8)
+        } else {
+            channel = nil
+            retryOrFail()
+        }
     }
 
-    func disconnect() {
-        channel?.close()
+    /// Give up on the current step if it never completes, and retry.
+    private func startTimeout(_ seconds: Double) {
+        stepGeneration += 1
+        let generation = stepGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.stepGeneration == generation, self.link == .connecting else { return }
+            self.appendLog("Timed out after \(Int(seconds)) s")
+            self.closeChannel()
+            self.retryOrFail()
+        }
+    }
+
+    /// A device that just connected may not have its services up yet: retry a few times.
+    private func retryOrFail() {
+        stepGeneration += 1
+        guard attempt < 3, let dev = device, dev.isConnected() else { fail(); return }
+        attempt += 1
+        appendLog("Retrying (\(attempt) of 3)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.link == .connecting else { return }
+            self.openService(dev)
+        }
+    }
+
+    private func fail() {
+        stepGeneration += 1
+        closeChannel()
+        link = .failed
+        appendLog("Could not connect")
+    }
+
+    /// Close without reacting to the close as a dropped connection.
+    private func closeChannel() {
+        let ch = channel
         channel = nil
+        ch?.close()
+    }
+
+    private func drop() {
+        stepGeneration += 1
+        closeChannel()
         queue.removeAll()
         awaitingAck = false
-        connected = false
-        status = "Disconnected"
+    }
+
+    private func willSleep() {
+        sleeping = true
+        guard link == .connected || link == .connecting else { return }
+        appendLog("Mac going to sleep, closing the connection")
+        reconnectAfterWake = true
+        drop()
+        link = .notConnected
+    }
+
+    private func didWake() {
+        sleeping = false
+        guard reconnectAfterWake else { return }
+        reconnectAfterWake = false
+        pollAfterWake(attemptsLeft: 10)
+    }
+
+    /// Bluetooth and the headphones need a few seconds after wake: check every 3 s for a while.
+    private func pollAfterWake(attemptsLeft: Int) {
+        guard attemptsLeft > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            self.autoAttach(reason: "after wake")
+            if self.link != .connecting && self.link != .connected { self.pollAfterWake(attemptsLeft: attemptsLeft - 1) }
+        }
     }
 
     // MARK: Commands
@@ -234,11 +407,25 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     // MARK: IOBluetoothRFCOMMChannelDelegate
 
+    /// Lets the delegate callbacks compare channels on the main actor.
+    private struct ChannelRef: @unchecked Sendable { let channel: IOBluetoothRFCOMMChannel? }
+
     nonisolated func rfcommChannelOpenComplete(_ ch: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
+        let ref = ChannelRef(channel: ch)
         Task { @MainActor in
-            guard error == kIOReturnSuccess else { self.status = "Channel open failed (\(error))."; return }
-            self.connected = true
-            self.status = "Connected"
+            guard let current = self.channel, current === ref.channel, self.link == .connecting else {
+                // A timed-out or abandoned attempt finishing late.
+                if error == kIOReturnSuccess { ref.channel?.close() }
+                return
+            }
+            guard error == kIOReturnSuccess else {
+                self.appendLog("Channel open failed (\(error))")
+                self.channel = nil
+                self.retryOrFail()
+                return
+            }
+            self.stepGeneration += 1
+            self.link = .connected
             self.send(Command.initialize)
         }
     }
@@ -252,12 +439,17 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     nonisolated func rfcommChannelClosed(_ ch: IOBluetoothRFCOMMChannel!) {
+        let ref = ChannelRef(channel: ch)
         Task { @MainActor in
-            self.connected = false
+            // Ignore closes we caused (Disconnect, sleep, timeouts) and failed opens.
+            guard let current = self.channel, current === ref.channel, self.link == .connected else { return }
+            self.appendLog("Connection closed")
             self.channel = nil
-            self.queue.removeAll()
-            self.awaitingAck = false
-            self.status = "Disconnected"
+            self.drop()
+            self.link = .notConnected
+            // A short dropout, or the headphones went away: reattach if macOS still has them.
+            try? await Task.sleep(for: .seconds(1.5))
+            self.autoAttach(reason: "after a dropout")
         }
     }
 }

@@ -50,7 +50,7 @@ struct PanelView: View {
         .background(WindowFitter())
         .environment(\.colorScheme, .dark)
         .tint(Theme.accent)
-        .onAppear { if !phones.connected { phones.connect() } }
+        .onAppear { phones.panelOpened() }
     }
 }
 
@@ -165,7 +165,7 @@ struct Hero: View {
                     if phones.charging { Image(systemName: "bolt.fill").font(.caption).foregroundStyle(Theme.text) }
                 }
             } else if !phones.connected {
-                Text(phones.status).font(.caption).foregroundStyle(Theme.text.opacity(0.8))
+                Text(String(describing: phones.link)).font(.caption).foregroundStyle(Theme.text.opacity(0.8))
                     .multilineTextAlignment(.center).padding(.horizontal, 20)
                 Button("Connect") { phones.connect() }
                     .buttonStyle(PillStyle(filled: true)).padding(.top, 4)

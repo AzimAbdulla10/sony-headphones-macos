@@ -8,9 +8,8 @@ enum Snapshot {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return }
 
-        let phones = Headphones()
-        phones.connected = true
-        phones.status = "Connected"
+        let phones = Headphones(autoConnect: false)
+        phones.link = .connected
         phones.battery = 72
         phones.noiseMode = .ambient
         phones.ambientLevel = 14
