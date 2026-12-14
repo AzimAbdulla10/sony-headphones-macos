@@ -81,7 +81,7 @@ enum Command {
 enum Command2 {
     /// Paired device list. Reply 0x37 / notify 0x39.
     static let getDevices: [UInt8] = [0x36, 0x00]
-    /// Source switch. Observed on a WH-CH720N: the address given stops being the playback device.
+    /// Make a connected device the playback (audio source) device.
     static func switchPlayback(_ address: String) -> [UInt8] { [0x3C, 0x01] + Array(address.utf8) }
     /// action: 0 disconnect, 1 connect, 2 unpair. Result arrives as notify 0x3D.
     static func connectionControl(_ action: UInt8, _ address: String) -> [UInt8] {
@@ -111,11 +111,12 @@ enum EQPreset: UInt8, CaseIterable, Identifiable {
 struct PairedDevice: Identifiable, Equatable {
     let address: String
     let name: String
-    let connected: Bool
+    let slot: UInt8   // 0 = not connected, else connection slot (1, 2)
+    var connected: Bool { slot != 0 }
     var id: String { address }
 
     /// 37/39 00 <count> then per device: <17-byte "AA:BB:.." address> <connected> <name length> <name UTF-8>,
-    /// then one byte: the playback device ("playbackrightDevice").
+    /// then one byte: the slot of the playback device ("playbackrightDevice").
     static func parseList(_ p: [UInt8]) -> (devices: [PairedDevice], playback: UInt8?) {
         guard p.count >= 3 else { return ([], nil) }
         var out: [PairedDevice] = []
@@ -129,7 +130,7 @@ struct PairedDevice: Identifiable, Equatable {
             guard i + len <= p.count else { break }
             out.append(PairedDevice(address: addr,
                                     name: String(decoding: p[i..<(i + len)], as: UTF8.self),
-                                    connected: flag != 0)) // 0 = not connected; 1 and 2 both seen while connected
+                                    slot: flag))
             i += len
         }
         return (out, i < p.count ? p[i] : nil)

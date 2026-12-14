@@ -130,10 +130,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func switchPlayback(to device: PairedDevice) {
-        // On a WH-CH720N the address in 3C 01 is the device to switch *away from*
-        // (sending X made the other device play), so send the other connected device.
-        let other = devices.first { $0.connected && $0.address != device.address }
-        send(Command2.switchPlayback(other?.address ?? device.address), type: MDR.typeData2)
+        send(Command2.switchPlayback(device.address), type: MDR.typeData2)
     }
 
     func setConnected(_ device: PairedDevice, _ connect: Bool) {
@@ -212,9 +209,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         case 0x37 where p[1] == 0x00, 0x39 where p[1] == 0x00: // paired device list reply / notify
             let (list, playback) = PairedDevice.parseList(p)
             devices = list
-            // Index of the playback device in the list, 1-based (0 = none).
-            if let n = playback, n >= 1, Int(n) <= list.count { playbackAddress = list[Int(n) - 1].address }
-            else { playbackAddress = nil }
+            // The playback byte matches the playing device's connection slot (its status byte),
+            // not its position in the list: Mac (status 1) playing → 1, S23 (status 2) playing → 2.
+            playbackAddress = list.first { playback != nil && playback != 0 && $0.slot == playback }?.address
         case 0x3D: // connection-control / source-switch result: re-read the list
             send(Command2.getDevices, type: MDR.typeData2)
         default:
