@@ -63,8 +63,13 @@ enum Command {
     static let getBattery: [UInt8] = [0x22, 0x00]
     static let getNoise: [UInt8] = [0x66, 0x17]
     static let getEQ: [UInt8] = [0x56, 0x00]
-    /// Guessed request for the paired-device list (the reply, 0x39, has been seen).
-    static let getDevices: [UInt8] = [0x38, 0x00]
+    // Multipoint. Sony groups opcodes as get=n, reply=n+1, set=n+2, notify=n+3 (n % 4 == 2).
+    // Seen from the headphones: 0x39 (device list notify) and 0x3D (playback device notify),
+    // so get/set below are inferred from that pattern, not confirmed.
+    static let getDevices: [UInt8] = [0x36, 0x00]
+    static let getPlayback: [UInt8] = [0x3A, 0x00]
+    /// Same layout as the 0x3D notify: 3C 00 00 00 <17-byte "AA:BB:.." address>.
+    static func setPlayback(_ address: String) -> [UInt8] { [0x3C, 0x00, 0x00, 0x00] + Array(address.utf8) }
 
     static func setNoise(_ mode: NoiseMode, ambientLevel: UInt8, focusVoice: Bool) -> [UInt8] {
         switch mode {

@@ -104,6 +104,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         send(Command.getNoise)
         send(Command.getEQ)
         send(Command.getDevices)
+        send(Command.getPlayback)
         send(Command.getConnectionQuality)
     }
 
@@ -114,6 +115,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func applyEQ() { send(Command.setEQ(eq)) }
+
+    func switchPlayback(to device: PairedDevice) { send(Command.setPlayback(device.address)) }
 
     func applyQuality() { send(Command.setConnectionQuality(quality)) }
 
@@ -157,9 +160,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
         case 0xE7, 0xE9: // connection quality reply / notify
             if p.count >= 3, p[1] == 0x02, let q = ConnectionQuality(rawValue: p[2]) { quality = q }
-        case 0x39: // paired device list
+        case 0x37, 0x39: // paired device list reply / notify
             devices = PairedDevice.parseList(p)
-        case 0x3D: // current playback device
+        case 0x3B, 0x3D: // current playback device reply / notify
             if p.count >= 21 { playbackAddress = String(decoding: p[4..<21], as: UTF8.self) }
         default:
             break

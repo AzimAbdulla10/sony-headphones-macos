@@ -62,7 +62,7 @@ struct PanelView: View {
                     Divider()
                     Text("Devices").font(.subheadline.bold())
                     ForEach(phones.devices) { d in
-                        HStack {
+                        Button { phones.switchPlayback(to: d) } label: { HStack {
                             Text(d.name).foregroundStyle(d.connected ? .primary : .secondary)
                             Spacer()
                             if d.address == phones.playbackAddress {
@@ -70,7 +70,10 @@ struct PanelView: View {
                             }
                             Text(d.connected ? "Connected" : "Paired")
                                 .font(.caption).foregroundStyle(.secondary)
-                        }
+                        }.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .disabled(!d.connected)
+                        .help("Make this the playback device (experimental)")
                     }
                 }
 
