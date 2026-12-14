@@ -11,6 +11,7 @@ let package = Package(
                 .linkedFramework("IOBluetooth"),
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Support/Info.plist"])
             ]
-        )
+        ),
+        .testTarget(name: "SonyHeadphonesTests", dependencies: ["SonyHeadphones"]),
     ]
 )

@@ -97,7 +97,9 @@ struct EQGraph: View {
                     }
                     let line = smoothPath(pts)
                     var area = line
-                    area.addLine(to: CGPoint(x: pts.last!.x, y: h)); area.addLine(to: CGPoint(x: pts[0].x, y: h))
+                    if let first = pts.first, let last = pts.last {
+                        area.addLine(to: CGPoint(x: last.x, y: h)); area.addLine(to: CGPoint(x: first.x, y: h))
+                    }
                     area.closeSubpath()
                     ctx.fill(area, with: .linearGradient(Gradient(colors: [Theme.accent.opacity(0.35), Theme.accent.opacity(0)]),
                                                          startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))

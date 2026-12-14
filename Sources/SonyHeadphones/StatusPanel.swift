@@ -30,8 +30,9 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
 
         item.button?.target = self
         item.button?.action = #selector(toggle)
-        // objectWillChange fires just before a change lands, so redraw on the next turn.
-        changes = phones.objectWillChange
+        // Only what the icon shows, not every change (the log alone changes with each message).
+        // @Published fires just before a change lands, so redraw on the next turn.
+        changes = Publishers.CombineLatest3(phones.$link, phones.$noiseMode, phones.$battery)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateIcon() }
         updateIcon()
@@ -48,10 +49,11 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
     private func prewarm() {
         let stage = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 40, height: 40),
                              styleMask: .borderless, backing: .buffered, defer: false)
+        guard let anchor = stage.contentView else { return }
         stage.isReleasedWhenClosed = false
         stage.orderFrontRegardless()
         popover.animates = false
-        popover.show(relativeTo: stage.contentView!.bounds, of: stage.contentView!, preferredEdge: .minY)
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
         paintBackground()
         popover.contentViewController?.view.window?.displayIfNeeded()
         popover.close()
@@ -128,7 +130,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
         }
         let level = phones.connected ? phones.battery : nil
         let description = phones.connected
-            ? "Sony headphones, \(phones.noiseMode.rawValue)" + (level.map { ", \($0)% battery" } ?? "")
+            ? "Sony headphones, \(phones.noiseMode.sonyName)" + (level.map { ", \($0)% battery" } ?? "")
             : "Sony headphones, not connected"
         let symbol = Self.icon(badge: phones.connected ? badge : nil, crossed: crossed, description: description)
         button.image = !phones.connected ? Self.dimmed(symbol) : level.map { Self.withBattery(symbol, level: $0) } ?? symbol
@@ -176,7 +178,8 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
     /// slash drawn across in the style of macOS's own crossed-out symbols.
     static func icon(badge: String?, crossed: Bool, description: String) -> NSImage {
         let base = NSImage(systemSymbolName: "airpods.max", accessibilityDescription: description)
-            ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)!
+            ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)
+            ?? NSImage(size: NSSize(width: 16, height: 16))
         guard badge != nil || crossed else { return base }
         let mark = badge.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
             .withSymbolConfiguration(.init(pointSize: badge == "circle.fill" ? 6.5 : 7, weight: .bold))

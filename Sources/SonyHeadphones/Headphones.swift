@@ -1,10 +1,14 @@
 import AppKit
 import IOBluetooth
+import os
 
 /// Talks to a paired WH-CH720N over RFCOMM (Bluetooth Classic).
 @MainActor
 final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelegate {
-    @Published var link: Link = .notConnected
+    /// Leaving .connected also leaves any detail screen, whose controls need a connection.
+    @Published var link: Link = .notConnected {
+        didSet { if link != .connected { page = .main } }
+    }
     /// The user chose Disconnect: no automatic reconnecting until they choose Connect.
     @Published private(set) var manualDisconnect = false
     @Published var battery: Int?
@@ -152,13 +156,14 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     /// Called by IOBluetooth when `openConnection(self)` finishes.
     @objc nonisolated func connectionComplete(_ device: IOBluetoothDevice, status: IOReturn) {
-        Task { @MainActor in
+        onMain {
             guard self.link == .connecting else { return }
             self.appendLog("Bluetooth connection: \(status == kIOReturnSuccess ? "up" : "failed (\(status))")")
             guard status == kIOReturnSuccess, let dev = self.device else { self.fail(); return }
             self.stepGeneration += 1
-            try? await Task.sleep(for: .seconds(2.5))
-            if self.link == .connecting { self.openService(dev) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                if self.link == .connecting { self.openService(dev) }
+            }
         }
     }
 
@@ -184,7 +189,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     /// Called by IOBluetooth when the SDP query finishes.
     @objc nonisolated func sdpQueryComplete(_ device: IOBluetoothDevice, status: IOReturn) {
-        Task { @MainActor in
+        onMain {
             guard self.link == .connecting else { return }
             self.appendLog("SDP complete, status \(status)")
             self.logServices(device, label: "SDP")
@@ -295,8 +300,19 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func applyNoise() {
-        send(Command.setNoise(noiseMode, ambientLevel: UInt8(ambientLevel), focusVoice: focusVoice))
+        pendingNoise?.cancel()
+        send(Command.setNoise(noiseMode, ambientLevel: UInt8(min(max(ambientLevel, 0), 20)), focusVoice: focusVoice))
     }
+
+    /// For the level slider: sends once the value stops changing, whether it moved by
+    /// dragging or with the arrow keys, rather than once per step.
+    func applyNoiseSoon() {
+        pendingNoise?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.applyNoise() }
+        pendingNoise = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+    private var pendingNoise: DispatchWorkItem?
 
     func applyEQ() { send(Command.setEQ(eq)) }
 
@@ -310,8 +326,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
 
     /// The headphones drop a command sent before they've ACKed the previous one,
-    /// so commands go out one at a time.
+    /// so commands go out one at a time. Without a connection, commands are dropped rather
+    /// than kept: replayed on the next connection, they would undo newer settings.
     private func send(_ payload: [UInt8], type: UInt8 = MDR.typeData) {
+        guard channel != nil else { return }
         queue.append((type, payload))
         pump()
     }
@@ -322,7 +340,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         var bytes = MDR.encode(type: type, seq: seq, payload: payload)
         appendLog((type == MDR.typeData2 ? "→2 " : "→ ") + hex(payload))
         awaitingAck = true
-        channel.writeSync(&bytes, length: UInt16(bytes.count))
+        guard write(&bytes, on: channel) else { return }
         let sent = sentCount &+ 1
         sentCount = sent
         // Don't stall forever if an ACK goes missing.
@@ -335,15 +353,37 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     private func ack(_ frameSeq: UInt8) {
-        var bytes = MDR.encode(type: MDR.typeAck, seq: 1 - frameSeq, payload: [])
-        channel?.writeSync(&bytes, length: UInt16(bytes.count))
+        guard let channel else { return }
+        var bytes = MDR.encode(type: MDR.typeAck, seq: frameSeq ^ 1, payload: [])
+        write(&bytes, on: channel)
+    }
+
+    /// Writes to the headphones; a failed write means the connection is gone.
+    @discardableResult
+    private func write(_ bytes: inout [UInt8], on channel: IOBluetoothRFCOMMChannel) -> Bool {
+        let result = channel.writeSync(&bytes, length: UInt16(bytes.count))
+        guard result != kIOReturnSuccess else { return true }
+        appendLog("Write failed (\(result))")
+        connectionLost()
+        return false
+    }
+
+    /// The connection dropped without us closing it: tidy up, and reattach after a moment
+    /// if macOS still has the headphones (a short dropout rather than the headphones going away).
+    private func connectionLost() {
+        channel = nil
+        drop()
+        link = .notConnected
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.autoAttach(reason: "after a dropout")
+        }
     }
 
     // MARK: Incoming
 
     private func handle(_ frame: MDR.Frame) {
         if frame.type == MDR.typeAck {
-            seq = 1 - frame.seq
+            seq = frame.seq ^ 1 // decode only passes 0 or 1
             awaitingAck = false
             pump()
             return
@@ -369,7 +409,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             if p.count >= 7 {
                 noiseMode = p[3] == 0 ? .off : (p[4] == 1 ? .ambient : .cancel)
                 focusVoice = p[5] == 1
-                ambientLevel = Double(p[6])
+                // Only take levels the Ambient slider covers; outside Ambient mode it may read 0.
+                if (1...20).contains(p[6]) { ambientLevel = Double(p[6]) }
             }
         case 0x57, 0x59: // EQ reply / notify
             if p.count >= 3, let preset = EQPreset(rawValue: p[2]) { eq = preset }
@@ -397,9 +438,11 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         }
     }
 
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SonyHeadphones", category: "bluetooth")
+
     private func appendLog(_ line: String) {
-        print(line)
-        fflush(stdout)
+        // Lines can hold device names and addresses: private in the system log.
+        Self.logger.info("\(line, privacy: .private)")
         log.append(line)
         if log.count > 200 { log.removeFirst(log.count - 200) }
     }
@@ -408,12 +451,20 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     // MARK: IOBluetoothRFCOMMChannelDelegate
 
+    /// Runs IOBluetooth's callbacks on the main actor in the order they arrive. Separate
+    /// Tasks have no ordering guarantee, and data chunks must be joined in order.
+    /// IOBluetooth calls them on the main thread; the queue is only a fallback.
+    private nonisolated func onMain(_ work: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread { MainActor.assumeIsolated(work) }
+        else { DispatchQueue.main.async { MainActor.assumeIsolated(work) } }
+    }
+
     /// Lets the delegate callbacks compare channels on the main actor.
     private struct ChannelRef: @unchecked Sendable { let channel: IOBluetoothRFCOMMChannel? }
 
     nonisolated func rfcommChannelOpenComplete(_ ch: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
         let ref = ChannelRef(channel: ch)
-        Task { @MainActor in
+        onMain {
             guard let current = self.channel, current === ref.channel, self.link == .connecting else {
                 // A timed-out or abandoned attempt finishing late.
                 if error == kIOReturnSuccess { ref.channel?.close() }
@@ -426,6 +477,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
                 return
             }
             self.stepGeneration += 1
+            self.queue.removeAll()
+            self.awaitingAck = false
             self.link = .connected
             self.send(Command.initialize)
         }
@@ -433,7 +486,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     nonisolated func rfcommChannelData(_ ch: IOBluetoothRFCOMMChannel!, data ptr: UnsafeMutableRawPointer!, length: Int) {
         let bytes = Array(UnsafeRawBufferPointer(start: ptr, count: length))
-        Task { @MainActor in
+        onMain {
             self.rx += bytes
             for frame in MDR.decode(&self.rx) { self.handle(frame) }
         }
@@ -441,16 +494,11 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     nonisolated func rfcommChannelClosed(_ ch: IOBluetoothRFCOMMChannel!) {
         let ref = ChannelRef(channel: ch)
-        Task { @MainActor in
+        onMain {
             // Ignore closes we caused (Disconnect, sleep, timeouts) and failed opens.
             guard let current = self.channel, current === ref.channel, self.link == .connected else { return }
             self.appendLog("Connection closed")
-            self.channel = nil
-            self.drop()
-            self.link = .notConnected
-            // A short dropout, or the headphones went away: reattach if macOS still has them.
-            try? await Task.sleep(for: .seconds(1.5))
-            self.autoAttach(reason: "after a dropout")
+            self.connectionLost()
         }
     }
 }

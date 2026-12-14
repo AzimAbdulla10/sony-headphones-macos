@@ -1,3 +1,4 @@
+import os
 import ServiceManagement
 import SwiftUI
 
@@ -249,7 +250,9 @@ struct OfflineRow: View {
         switch phones.link {
         case .notPaired, .bluetoothOff:
             Button("Settings") {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.bluetooth")!)
+                if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
+                    NSWorkspace.shared.open(url)
+                }
             }
             .buttonStyle(PillStyle(filled: true))
         case .notConnected:
@@ -314,7 +317,7 @@ struct ProductImage: View {
         if let hit = cache[key] { return hit }
         guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: source.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      space: source.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
         context.interpolationQuality = .high
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
@@ -365,7 +368,8 @@ enum LoginItem {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
-                print("Open at Login: \(error.localizedDescription)")
+                Logger(subsystem: Bundle.main.bundleIdentifier ?? "SonyHeadphones", category: "login")
+                    .error("Open at Login: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -506,10 +510,12 @@ struct AmbientScreen: View {
                     Glyph(kind: .ambient, color: Theme.text).frame(width: 18, height: 18)
                     Text("Level").font(.system(size: 13.5))
                     // Rounded by hand rather than with step:, which would draw 20 tick marks.
-                    Slider(value: Binding(get: { phones.ambientLevel }, set: { phones.ambientLevel = $0.rounded() }),
-                           in: 1...20) { editing in
-                        if !editing { phones.applyNoise() }
-                    }
+                    Slider(value: Binding(get: { phones.ambientLevel }, set: { value in
+                        let level = value.rounded()
+                        guard level != phones.ambientLevel else { return }
+                        phones.ambientLevel = level
+                        phones.applyNoiseSoon()
+                    }), in: 1...20)
                     .controlSize(.small)
                     Text("\(Int(phones.ambientLevel))").font(.system(size: 12.5).monospacedDigit())
                         .foregroundStyle(Theme.secondary).frame(width: 20, alignment: .trailing)
