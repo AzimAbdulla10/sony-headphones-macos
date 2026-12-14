@@ -52,6 +52,10 @@ struct PanelView: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
         .background(WindowFitter())
+        // Keep the content pinned to the top while the window grows or shrinks,
+        // so nothing above a change jumps around.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .background(Theme.background)
         .environment(\.colorScheme, .dark)
         .tint(Theme.accent)
         .onAppear { phones.panelOpened() }
@@ -60,23 +64,38 @@ struct PanelView: View {
 
 /// The menu bar window grows when the content gets taller but never shrinks back,
 /// leaving empty space. This sits behind the content, takes its size, and resizes
-/// the window to match, keeping the top edge pinned under the menu bar.
+/// the window to match, keeping the top edge pinned under the menu bar. Once the
+/// panel is showing, the resize glides in step with the content's own animation.
 struct WindowFitter: NSViewRepresentable {
+    static let duration = 0.25
+
     func makeNSView(context: Context) -> NSView { FitView() }
     func updateNSView(_ view: NSView, context: Context) {}
 
     final class FitView: NSView {
+        private var settled = false
+
         override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); fit() }
-        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fit() }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); settled = false; fit() }
 
         private func fit() {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window = self.window, self.frame.height > 0 else { return }
                 let content = window.contentRect(forFrameRect: window.frame)
                 let height = self.frame.height
-                guard abs(content.height - height) > 0.5 else { return }
+                guard abs(content.height - height) > 0.5 else { self.settled = true; return }
                 let target = NSRect(x: content.minX, y: content.maxY - height, width: content.width, height: height)
-                window.setFrame(window.frameRect(forContentRect: target), display: true)
+                let frame = window.frameRect(forContentRect: target)
+                if self.settled && window.isVisible {
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration = WindowFitter.duration
+                        context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                        window.animator().setFrame(frame, display: true)
+                    }
+                } else {
+                    window.setFrame(frame, display: true)
+                    self.settled = true
+                }
             }
         }
     }
@@ -348,7 +367,7 @@ struct ModeSwitch: View {
         }
         .padding(5)
         .background(Theme.raised, in: Capsule())
-        .animation(.spring(response: 0.45, dampingFraction: 0.72), value: phones.noiseMode)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: phones.noiseMode)
     }
 }
 
@@ -359,12 +378,13 @@ struct ModeName: View {
     var body: some View {
         ZStack {
             ForEach(NoiseMode.allCases) { m in
+                // The old name fades out before the new one fades in, so the two never overlap.
                 Text(m.sonyName).opacity(m == mode ? 1 : 0).accessibilityHidden(m != mode)
+                    .animation(m == mode ? .easeOut(duration: 0.15).delay(0.1) : .easeIn(duration: 0.1), value: mode)
             }
         }
         .font(.system(size: 12.5, weight: .medium))
         .foregroundStyle(Theme.text)
-        .animation(.easeOut(duration: 0.25), value: mode)
     }
 }
 
@@ -376,16 +396,21 @@ struct QuickRows: View {
         let playing = phones.devices.first { $0.address == phones.playbackAddress }
         let connectedCount = phones.devices.filter(\.connected).count
         VStack(spacing: 0) {
-            if phones.noiseMode == .ambient {
-                VStack(spacing: 0) {
-                    PanelRow(title: "Ambient level", value: "\(Int(phones.ambientLevel))",
-                             action: { phones.page = .ambient }) {
-                        Glyph(kind: .ambient, color: Theme.text)
-                    }
-                    RowDivider()
+            // Always there, folded shut outside Ambient mode, so it can fold open and shut
+            // smoothly with the rows below sliding into its place.
+            let ambient = phones.noiseMode == .ambient
+            VStack(spacing: 0) {
+                PanelRow(title: "Ambient level", value: "\(Int(phones.ambientLevel))",
+                         action: { phones.page = .ambient }) {
+                    Glyph(kind: .ambient, color: Theme.text)
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                RowDivider()
             }
+            .frame(height: ambient ? nil : 0, alignment: .top)
+            .clipped()
+            .opacity(ambient ? 1 : 0)
+            .allowsHitTesting(ambient)
+            .accessibilityHidden(!ambient)
             PanelRow(title: "Equalizer", value: phones.eq.name, action: { phones.page = .equalizer }) {
                 Glyph(kind: .eqSliders, color: Theme.text)
             }
@@ -399,7 +424,7 @@ struct QuickRows: View {
         .background(Theme.raised)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 12)
-        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: phones.noiseMode == .ambient)
+        .animation(.easeInOut(duration: WindowFitter.duration), value: phones.noiseMode == .ambient)
     }
 }
 
