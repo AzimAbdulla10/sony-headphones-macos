@@ -48,7 +48,7 @@ struct PanelView: View {
             case .devices: DevicesScreen(phones: phones)
             }
         }
-        .frame(width: 360)
+        .frame(width: 320)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
         .background(WindowFitter())
@@ -89,13 +89,13 @@ struct MainScreen: View {
         VStack(spacing: 0) {
             Hero(phones: phones)
             if phones.connected {
-                ModeSwitch(phones: phones).padding(.top, 18)
-                ModeName(mode: phones.noiseMode).padding(.top, 10)
-                QuickRows(phones: phones).padding(.top, 18)
+                ModeSwitch(phones: phones).padding(.top, 14)
+                ModeName(mode: phones.noiseMode).padding(.top, 8)
+                QuickRows(phones: phones).padding(.top, 14)
             }
-            if phones.showLog { LogCard(log: phones.log).padding(.horizontal, 16).padding(.top, 12) }
+            if phones.showLog { LogCard(log: phones.log).padding(.horizontal, 12).padding(.top, 10) }
         }
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
     }
 }
 
@@ -161,14 +161,14 @@ struct Hero: View {
         VStack(spacing: 0) {
             ZStack {
                 EllipticalGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0)])
-                    .frame(width: 260, height: 208).offset(y: -2)
+                    .frame(width: 210, height: 148).offset(y: -2)
                 EllipticalGradient(colors: [Color.black.opacity(0.6), Color.black.opacity(0)])
-                    .frame(width: 128, height: 18).offset(y: 81)
-                ProductImage(cutout: true).frame(width: 124, height: 166)
+                    .frame(width: 92, height: 14).offset(y: 55)
+                ProductImage(cutout: true).frame(width: 84, height: 112)
             }
-            .frame(height: 172)
-            VStack(spacing: 6) {
-                Text("WH-CH720N").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
+            .frame(height: 116)
+            VStack(spacing: 4) {
+                Text("WH-CH720N").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
                 if phones.connected, let b = phones.battery {
                     HStack(spacing: 6) {
                         BatteryGlyph(level: b, color: Theme.secondary).frame(width: 22, height: 11)
@@ -180,11 +180,11 @@ struct Hero: View {
                     LinkStatus(phones: phones).padding(.top, 2)
                 }
             }
-            .padding(.top, 14)
+            .padding(.top, 8)
         }
-        .padding(.top, 20)
+        .padding(.top, 16)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 10) }
+        .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 8) }
     }
 }
 
@@ -328,7 +328,7 @@ struct ModeSwitch: View {
     var body: some View {
         let index = CGFloat(NoiseMode.allCases.firstIndex(of: phones.noiseMode) ?? 0)
         ZStack(alignment: .leading) {
-            Capsule().fill(Theme.accent).frame(width: 72, height: 48).offset(x: index * 72)
+            Capsule().fill(Theme.accent).frame(width: 64, height: 42).offset(x: index * 64)
             HStack(spacing: 0) {
                 ForEach(NoiseMode.allCases) { mode in
                     Button {
@@ -336,8 +336,8 @@ struct ModeSwitch: View {
                         phones.applyNoise(announce: true)
                     } label: {
                         Glyph(kind: mode.glyph, color: mode == phones.noiseMode ? Theme.onAccent : Theme.text)
-                            .frame(width: 26, height: 26)
-                            .frame(width: 72, height: 48)
+                            .frame(width: 24, height: 24)
+                            .frame(width: 64, height: 42)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -346,7 +346,7 @@ struct ModeSwitch: View {
                 }
             }
         }
-        .padding(6)
+        .padding(5)
         .background(Theme.raised, in: Capsule())
         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: phones.noiseMode)
     }
@@ -362,7 +362,7 @@ struct ModeName: View {
                 Text(m.sonyName).opacity(m == mode ? 1 : 0).accessibilityHidden(m != mode)
             }
         }
-        .font(.system(size: 13, weight: .medium))
+        .font(.system(size: 12.5, weight: .medium))
         .foregroundStyle(Theme.text)
         .animation(.easeOut(duration: 0.25), value: mode)
     }
@@ -393,12 +393,12 @@ struct QuickRows: View {
             PanelRow(title: playing == nil ? "Devices" : "Playing on",
                      value: playing?.name ?? (connectedCount > 0 ? "\(connectedCount) connected" : ""),
                      action: { phones.page = .devices }) {
-                Image(systemName: "speaker.wave.2.fill").font(.system(size: 13))
+                Image(systemName: "speaker.wave.2.fill").font(.system(size: 12))
             }
         }
         .background(Theme.raised)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(.horizontal, 16)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 12)
         .animation(.spring(response: 0.4, dampingFraction: 0.86), value: phones.noiseMode == .ambient)
     }
 }
@@ -411,17 +411,17 @@ struct PanelRow<Icon: View>: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                icon.frame(width: 20, height: 20)
-                Text(title).font(.system(size: 14))
+            HStack(spacing: 10) {
+                icon.frame(width: 18, height: 18)
+                Text(title).font(.system(size: 13.5))
                 Spacer(minLength: 8)
-                Text(value).font(.system(size: 13)).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(value).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).lineLimit(1)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.faint)
             }
             .foregroundStyle(Theme.text)
-            .padding(.horizontal, 14)
-            .frame(height: 48)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
@@ -430,7 +430,7 @@ struct PanelRow<Icon: View>: View {
 
 struct RowDivider: View {
     var body: some View {
-        Rectangle().fill(Theme.divider).frame(height: 1).padding(.leading, 46)
+        Rectangle().fill(Theme.divider).frame(height: 1).padding(.leading, 40)
     }
 }
 
