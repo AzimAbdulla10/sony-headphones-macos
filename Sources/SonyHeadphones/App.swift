@@ -12,7 +12,7 @@ struct SonyHeadphonesApp: App {
             PanelView(phones: phones)
         } label: {
             Image(systemName: "headphones")
-            if let b = phones.battery { Text("\(b)%") }
+            if phones.connected, let b = phones.battery { Text("\(b)%") }
         }
         .menuBarExtraStyle(.window)
     }
@@ -165,16 +165,71 @@ struct Hero: View {
                     if phones.charging { Image(systemName: "bolt.fill").font(.caption).foregroundStyle(Theme.text) }
                 }
             } else if !phones.connected {
-                Text(String(describing: phones.link)).font(.caption).foregroundStyle(Theme.text.opacity(0.8))
-                    .multilineTextAlignment(.center).padding(.horizontal, 20)
-                Button("Connect") { phones.connect() }
-                    .buttonStyle(PillStyle(filled: true)).padding(.top, 4)
+                LinkStatus(phones: phones).padding(.top, 2)
             }
         }
         .padding(.top, 12).padding(.bottom, 14)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 12) }
         .background(Theme.hero)
+    }
+}
+
+/// While not connected: what's going on in plain words, and the one useful action.
+struct LinkStatus: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                if phones.link == .connecting { ProgressView().controlSize(.small) }
+                Text(title).font(.system(size: 14, weight: .semibold))
+            }
+            if let detail {
+                Text(detail).font(.system(size: 12)).opacity(0.8)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            action.padding(.top, 4)
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 24)
+    }
+
+    private var title: String {
+        switch phones.link {
+        case .connected: "Connected"
+        case .connecting: "Connecting…"
+        case .notConnected: phones.manualDisconnect ? "Disconnected" : "Not connected"
+        case .notPaired: "Not paired with this Mac"
+        case .bluetoothOff: "Bluetooth is off"
+        case .failed: "Couldn't connect"
+        }
+    }
+
+    private var detail: String? {
+        switch phones.link {
+        case .notConnected where !phones.manualDisconnect: "Turn on your headphones and they'll connect automatically."
+        case .notPaired: "Pair your WH-CH720N in Bluetooth settings first."
+        case .bluetoothOff: "Turn on Bluetooth to use your headphones."
+        case .failed: "Make sure your headphones are on and nearby."
+        default: nil
+        }
+    }
+
+    @ViewBuilder private var action: some View {
+        switch phones.link {
+        case .notPaired, .bluetoothOff:
+            Button("Open Bluetooth Settings") {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.bluetooth")!)
+            }
+            .buttonStyle(PillStyle(filled: true))
+        case .notConnected:
+            Button("Connect") { phones.connect() }.buttonStyle(PillStyle(filled: true))
+        case .failed:
+            Button("Try Again") { phones.connect() }.buttonStyle(PillStyle(filled: true))
+        case .connected, .connecting:
+            EmptyView()
+        }
     }
 }
 

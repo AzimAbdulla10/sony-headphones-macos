@@ -52,8 +52,11 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var reconnectAfterWake = false
     private var observers: [Any] = []
 
-    /// `autoConnect: false` for previews, which must not touch Bluetooth.
+    /// false for previews, which must not touch Bluetooth.
+    private let autoConnect: Bool
+
     init(autoConnect: Bool = true) {
+        self.autoConnect = autoConnect
         super.init()
         if autoConnect { DispatchQueue.main.async { self.start() } }
     }
@@ -111,7 +114,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Connect without being asked, but only to headphones macOS already has connected,
     /// and never after the user chose Disconnect.
     private func autoAttach(reason: String) {
-        guard !manualDisconnect, !sleeping, link != .connected, link != .connecting else { return }
+        guard autoConnect, !manualDisconnect, !sleeping, link != .connected, link != .connecting else { return }
         switch lookup() {
         case .bluetoothOff: link = .bluetoothOff
         case .notPaired: link = .notPaired

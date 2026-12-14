@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq|ambient]` renders the panel (or a detail screen) with
+/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq|ambient] [link=failed…]` renders the panel (or a detail screen) with
 /// sample data to a PNG and exits, so the UI can be checked without headphones.
 @MainActor
 enum Snapshot {
@@ -10,6 +10,12 @@ enum Snapshot {
 
         let phones = Headphones(autoConnect: false)
         phones.link = .connected
+        // `link=failed` etc. renders a not-connected state
+        let states: [String: Headphones.Link] = ["connecting": .connecting, "notConnected": .notConnected,
+                                                 "notPaired": .notPaired, "bluetoothOff": .bluetoothOff, "failed": .failed]
+        if let arg = args.first(where: { $0.hasPrefix("link=") }), let state = states[String(arg.dropFirst(5))] {
+            phones.link = state
+        }
         phones.battery = 72
         phones.noiseMode = .ambient
         phones.ambientLevel = 14
