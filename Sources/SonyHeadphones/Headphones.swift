@@ -49,6 +49,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Bumped whenever a pending timeout should be ignored.
     private var stepGeneration = 0
     private var sleeping = false
+    /// Show the popup when this connection attempt's first battery reading arrives.
+    private var popupPending = false
     private var reconnectAfterWake = false
     private var observers: [Any] = []
 
@@ -88,7 +90,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         switch lookup() {
         case .bluetoothOff: link = .bluetoothOff
         case .notPaired: link = .notPaired
-        case .found(let dev): attach(dev)
+        case .found(let dev): attach(dev, popup: true)
         }
     }
 
@@ -113,7 +115,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     /// Connect without being asked, but only to headphones macOS already has connected,
     /// and never after the user chose Disconnect.
-    private func autoAttach(reason: String) {
+    private func autoAttach(reason: String, popup: Bool = false) {
         guard autoConnect, !manualDisconnect, !sleeping, link != .connected, link != .connecting else { return }
         switch lookup() {
         case .bluetoothOff: link = .bluetoothOff
@@ -121,7 +123,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         case .found(let dev):
             if dev.isConnected() {
                 appendLog("Connecting automatically (\(reason))")
-                attach(dev)
+                attach(dev, popup: popup)
             } else {
                 link = .notConnected
             }
@@ -133,14 +135,15 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         Task { @MainActor in
             // The control service comes up a moment after the Bluetooth connection.
             try? await Task.sleep(for: .seconds(2.5))
-            self.autoAttach(reason: "headphones connected to the Mac")
+            self.autoAttach(reason: "headphones connected to the Mac", popup: true)
         }
     }
 
-    private func attach(_ dev: IOBluetoothDevice) {
+    private func attach(_ dev: IOBluetoothDevice, popup: Bool) {
         device = dev
         link = .connecting
         attempt = 0
+        popupPending = popup
         appendLog("Found \(dev.name ?? "?") \(dev.addressString ?? ""), connected=\(dev.isConnected())")
         if dev.isConnected() {
             openService(dev)
@@ -360,7 +363,14 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         case 0x01: // init reply
             refresh()
         case 0x23, 0x25: // battery reply / notify
-            if p.count >= 4 { battery = Int(p[2]); charging = p[3] == 1 }
+            if p.count >= 4 {
+                battery = Int(p[2])
+                charging = p[3] == 1
+                if popupPending {
+                    popupPending = false
+                    ConnectPopup.shared.show(battery: battery, charging: charging)
+                }
+            }
         case 0x67, 0x69: // ambient sound control reply / notify
             if p.count >= 7 {
                 noiseMode = p[3] == 0 ? .off : (p[4] == 1 ? .ambient : .cancel)

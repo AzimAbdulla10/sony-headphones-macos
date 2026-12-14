@@ -1,11 +1,24 @@
 import SwiftUI
 
-/// Dev aid: `swift run SonyHeadphones --snapshot out.png [eq|ambient] [link=failed…]` renders the panel (or a detail screen) with
-/// sample data to a PNG and exits, so the UI can be checked without headphones.
+/// Dev aids, so the UI can be checked without headphones:
+/// `swift run SonyHeadphones --snapshot out.png [eq|ambient|popup] [link=failed…]` renders the panel
+/// (or a detail screen, or the connect popup) with sample data to a PNG and exits.
 @MainActor
 enum Snapshot {
     static func runIfRequested() {
         let args = CommandLine.arguments
+        // `--demo-popup` shows the connect popup with sample data for 8 s, without Bluetooth.
+        if args.contains("--demo-popup") {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            ConnectPopup.shared.show(battery: 72, charging: false)
+            let end = Date().addingTimeInterval(8)
+            while Date() < end {
+                if let event = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05),
+                                             inMode: .default, dequeue: true) { app.sendEvent(event) }
+            }
+            exit(0)
+        }
         guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return }
 
         let phones = Headphones(autoConnect: false)
@@ -30,7 +43,15 @@ enum Snapshot {
         ]
         phones.playbackAddress = "AA:AA:AA:AA:AA:02"
 
-        let view = PanelView(phones: phones)
+        let view: AnyView
+        if args.contains("popup") {
+            let model = PopupModel()
+            model.visible = true
+            model.battery = 72
+            view = AnyView(ConnectCard(model: model).background(Color(.sRGB, white: 0.85)))
+        } else {
+            view = AnyView(PanelView(phones: phones))
+        }
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         guard let cg = renderer.cgImage,

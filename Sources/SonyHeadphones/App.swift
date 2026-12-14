@@ -256,13 +256,15 @@ struct ProductImage: View {
 
 struct SettingsMenu: View {
     @ObservedObject var phones: Headphones
+    @ObservedObject var prefs = Prefs.shared
 
     var body: some View {
         Menu {
             Button("Refresh") { phones.refresh() }.disabled(!phones.connected)
             Toggle("Show protocol log", isOn: $phones.showLog)
+            Toggle("Show popup when connected", isOn: $prefs.connectPopup)
             if LoginItem.available {
-                Toggle("Open at Login", isOn: Binding(get: { LoginItem.enabled }, set: { LoginItem.enabled = $0 }))
+                Toggle("Open at Login", isOn: $prefs.openAtLogin)
             }
             Divider()
             if phones.connected {
