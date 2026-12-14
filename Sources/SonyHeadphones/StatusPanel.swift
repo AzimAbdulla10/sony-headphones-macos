@@ -101,12 +101,17 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
 
     private func updateIcon() {
         guard let button = item.button else { return }
-        // Disconnected: crossed out and dimmed. Connecting: dimmed only.
+        // Connected: a badge for the noise mode (solid dot: Noise Canceling, dashed ring:
+        // Ambient, none: Off). Disconnected: crossed out and dimmed. Connecting: dimmed only.
         let crossed = !phones.connected && phones.link != .connecting
-        let description = phones.connected ? "Sony headphones" : "Sony headphones, not connected"
-        let symbol = (crossed ? NSImage(systemSymbolName: "headphones.slash", accessibilityDescription: description) : nil)
-            ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)
-        button.image = phones.connected ? symbol : symbol.map(Self.dimmed)
+        let badge: String? = switch phones.noiseMode {
+        case .cancel: "circle.fill"
+        case .ambient: "circle.dashed"
+        case .off: nil
+        }
+        let description = phones.connected ? "Sony headphones, \(phones.noiseMode.rawValue)" : "Sony headphones, not connected"
+        let symbol = Self.icon(badge: phones.connected ? badge : nil, crossed: crossed, description: description)
+        button.image = phones.connected ? symbol : Self.dimmed(symbol)
         button.imagePosition = .imageLeading
         let text = phones.connected ? phones.battery.map { "\($0)%" } ?? "" : ""
         // AppKit sits the digits 1 pt above the icon's centre line; lower them onto it.
@@ -114,6 +119,46 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             .font: NSFont.menuBarFont(ofSize: 0),
             .baselineOffset: -1,
         ])
+    }
+
+    /// Over-ear headphones, with a small mode badge cut into the bottom-right corner, or a
+    /// slash drawn across in the style of macOS's own crossed-out symbols.
+    static func icon(badge: String?, crossed: Bool, description: String) -> NSImage {
+        let base = NSImage(systemSymbolName: "airpods.max", accessibilityDescription: description)
+            ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)!
+        guard badge != nil || crossed else { return base }
+        let mark = badge.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
+            .withSymbolConfiguration(.init(pointSize: badge == "circle.fill" ? 6.5 : 7, weight: .bold))
+        let size = NSSize(width: base.size.width + (mark == nil ? 0 : 3), height: base.size.height)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let rect = NSRect(origin: .zero, size: base.size)
+            base.draw(in: rect)
+            guard let context = NSGraphicsContext.current else { return true }
+            NSColor.black.set()
+            if crossed {
+                let line = NSBezierPath()
+                line.move(to: NSPoint(x: rect.minX + 1.5, y: rect.maxY - 1.5))
+                line.line(to: NSPoint(x: rect.maxX - 1.5, y: rect.minY + 1.5))
+                line.lineCapStyle = .round
+                context.compositingOperation = .destinationOut
+                line.lineWidth = 4
+                line.stroke()
+                context.compositingOperation = .sourceOver
+                line.lineWidth = 1.5
+                line.stroke()
+            }
+            if let mark {
+                let spot = NSRect(x: size.width - mark.size.width, y: 0, width: mark.size.width, height: mark.size.height)
+                context.compositingOperation = .destinationOut
+                NSBezierPath(ovalIn: spot.insetBy(dx: -1.6, dy: -1.6)).fill()
+                context.compositingOperation = .sourceOver
+                mark.draw(in: spot)
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
     }
 
     /// The icon at partial opacity, still a template so it follows the menu bar's colours.
