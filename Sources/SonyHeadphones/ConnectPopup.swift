@@ -86,9 +86,9 @@ final class PopupModel: ObservableObject {
     @Published var charging = false
 }
 
-/// A slim pill with the headphones resting on it, their top sticking out above the edge.
+/// A slim pill with the headphones, "Connected" and the battery.
 struct ConnectCard: View {
-    static let shadowRoom: CGFloat = 24 // also leaves room for the headphones above the pill
+    static let shadowRoom: CGFloat = 24
     static let windowSize = NSSize(width: 300 + 2 * shadowRoom, height: 64 + 2 * shadowRoom)
 
     @ObservedObject var model: PopupModel
@@ -97,10 +97,8 @@ struct ConnectCard: View {
     var body: some View {
         HStack(spacing: 12) {
             ProductImage(cutout: true)
-                .frame(width: 55, height: 74)
-                .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
-                .frame(width: 50, height: 64, alignment: .bottomLeading)
-                .offset(y: -5)
+                .frame(width: 39, height: 52)
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text("WH-CH720N").font(.system(size: 14, weight: .semibold))
                 Text("Connected").font(.system(size: 12)).foregroundStyle(Theme.secondary)
@@ -115,7 +113,7 @@ struct ConnectCard: View {
             }
         }
         .foregroundStyle(Theme.text)
-        .padding(.leading, 14).padding(.trailing, 18)
+        .padding(.leading, 16).padding(.trailing, 18)
         .frame(width: 300, height: 64)
         .background(
             Capsule().fill(Theme.raised)
