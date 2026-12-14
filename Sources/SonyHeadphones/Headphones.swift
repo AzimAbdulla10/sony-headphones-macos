@@ -130,7 +130,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     func switchPlayback(to device: PairedDevice) {
-        send(Command2.switchPlayback(device.address), type: MDR.typeData2)
+        // On a WH-CH720N the address in 3C 01 is the device to switch *away from*
+        // (sending X made the other device play), so send the other connected device.
+        let other = devices.first { $0.connected && $0.address != device.address }
+        send(Command2.switchPlayback(other?.address ?? device.address), type: MDR.typeData2)
     }
 
     func setConnected(_ device: PairedDevice, _ connect: Bool) {

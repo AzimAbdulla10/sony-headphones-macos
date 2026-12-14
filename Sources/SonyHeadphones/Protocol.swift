@@ -81,7 +81,7 @@ enum Command {
 enum Command2 {
     /// Paired device list. Reply 0x37 / notify 0x39.
     static let getDevices: [UInt8] = [0x36, 0x00]
-    /// Make a connected device the playback (audio source) device.
+    /// Source switch. Observed on a WH-CH720N: the address given stops being the playback device.
     static func switchPlayback(_ address: String) -> [UInt8] { [0x3C, 0x01] + Array(address.utf8) }
     /// action: 0 disconnect, 1 connect, 2 unpair. Result arrives as notify 0x3D.
     static func connectionControl(_ action: UInt8, _ address: String) -> [UInt8] {
