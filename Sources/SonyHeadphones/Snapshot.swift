@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dev aids, so the UI can be checked without headphones:
-/// `swift run SonyHeadphones --snapshot out.png [eq|ambient|popup] [link=failed…]` renders the panel
+/// `swift run SonyHeadphones --snapshot out.png [eq|ambient|devices|popup] [nc] [link=failed…]` renders the panel
 /// (or a detail screen, or the connect popup) with sample data to a PNG and exits.
 @MainActor
 enum Snapshot {
@@ -36,6 +36,8 @@ enum Snapshot {
         phones.eqBands = [3, 1, -2, 2, 5, 4]
         if args.contains("eq") { phones.page = .equalizer }
         if args.contains("ambient") { phones.page = .ambient }
+        if args.contains("devices") { phones.page = .devices }
+        if args.contains("nc") { phones.noiseMode = .cancel }
         phones.devices = [
             PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "Azim's S23 Ultra", slot: 2),
             PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "Azim’s MacBook Air", slot: 1),

@@ -31,12 +31,14 @@ For development, `swift run` runs it straight from the source folder.
 - Battery level in the menu bar and panel
 - Noise control: Noise Cancelling, Ambient Sound (level, focus on voice), Off, with a distinct beep per mode
 - Equalizer screen with a graph of the curve and Clear Bass, plus preset list
-- Multipoint: see paired devices, switch which one plays, connect or disconnect (right-click)
+- Multipoint: the Playing on row opens your paired devices; switch which one plays, connect or
+  disconnect (right-click)
 
 ## Product photo
 
-The header shows `Resources/headphones.png`, a WH-CH720N product photo. The photo is Sony's;
-this project is not affiliated with Sony.
+The panel shows `Resources/headphones-cutout.png`, Sony's WH-CH720N product photo with a transparent
+background. The popup and the app icon use `Resources/headphones.png`, the same headphones on Sony's gray.
+The photos are Sony's; this project is not affiliated with Sony.
 
 ## Debugging
 
