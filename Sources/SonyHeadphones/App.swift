@@ -80,6 +80,7 @@ struct PanelView: View {
                 HStack {
                     Button("Refresh") { phones.refresh() }
                     Button("Disconnect") { phones.disconnect() }
+                    Button("Probe") { phones.probe() }
                 }
             } else {
                 Button("Connect") { phones.connect() }
