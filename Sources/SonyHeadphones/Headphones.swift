@@ -33,6 +33,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var rx: [UInt8] = []
     private var seq: UInt8 = 0
     private var announceNext = false
+    /// This Mac's Bluetooth address in the headphones' format ("FC:B2:...").
+    private lazy var macAddress = IOBluetoothHostController.default()?.addressAsString()?
+        .uppercased().replacingOccurrences(of: "-", with: ":")
     private var queue: [(type: UInt8, payload: [UInt8])] = []
     private var awaitingAck = false
     private var sentCount = 0
@@ -189,7 +192,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
                 ambientLevel = Double(p[6])
                 if p[0] == 0x69, announceNext {
                     announceNext = false
-                    Beeps.play(for: noiseMode)
+                    // Sound from the Mac makes the headphones switch playback to it, cutting off
+                    // another device that's playing, so only beep when no other device is.
+                    if playbackAddress == nil || playbackAddress == macAddress { Beeps.play(for: noiseMode) }
                 }
             }
         case 0x57, 0x59: // EQ reply / notify
