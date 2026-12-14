@@ -170,6 +170,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     private func appendLog(_ line: String) {
+        print(line)
+        fflush(stdout)
         log.append(line)
         if log.count > 200 { log.removeFirst(log.count - 200) }
     }
