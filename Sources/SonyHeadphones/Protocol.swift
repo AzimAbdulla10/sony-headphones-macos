@@ -129,7 +129,7 @@ struct PairedDevice: Identifiable, Equatable {
             guard i + len <= p.count else { break }
             out.append(PairedDevice(address: addr,
                                     name: String(decoding: p[i..<(i + len)], as: UTF8.self),
-                                    connected: flag == 1))
+                                    connected: flag != 0)) // 0 = not connected; 1 and 2 both seen while connected
             i += len
         }
         return (out, i < p.count ? p[i] : nil)
