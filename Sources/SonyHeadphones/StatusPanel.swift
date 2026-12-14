@@ -103,7 +103,12 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
         guard let button = item.button else { return }
         button.image = NSImage(systemSymbolName: "headphones", accessibilityDescription: "Sony headphones")
         button.imagePosition = .imageLeading
-        button.title = phones.connected ? phones.battery.map { "\($0)%" } ?? "" : ""
+        let text = phones.connected ? phones.battery.map { "\($0)%" } ?? "" : ""
+        // AppKit sits the digits 1 pt above the icon's centre line; lower them onto it.
+        button.attributedTitle = NSAttributedString(string: text, attributes: [
+            .font: NSFont.menuBarFont(ofSize: 0),
+            .baselineOffset: -1,
+        ])
     }
 }
 
