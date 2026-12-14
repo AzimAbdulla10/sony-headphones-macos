@@ -242,7 +242,6 @@ struct LinkStatus: View {
 
     private var detail: String? {
         switch phones.link {
-        case .notConnected where !phones.manualDisconnect: "Turn on your headphones and they'll connect automatically."
         case .notPaired: "Pair your WH-CH720N in Bluetooth settings first."
         case .bluetoothOff: "Turn on Bluetooth to use your headphones."
         case .failed: "Make sure your headphones are on and nearby."

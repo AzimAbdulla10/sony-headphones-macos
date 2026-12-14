@@ -40,6 +40,23 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
+        prewarm()
+    }
+
+    /// Opens the popover once, offscreen and without animating, so its window and content
+    /// are built before the first click; otherwise that first open stalls for about 90 ms.
+    private func prewarm() {
+        let stage = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 40, height: 40),
+                             styleMask: .borderless, backing: .buffered, defer: false)
+        stage.isReleasedWhenClosed = false
+        stage.orderFrontRegardless()
+        popover.animates = false
+        popover.show(relativeTo: stage.contentView!.bounds, of: stage.contentView!, preferredEdge: .minY)
+        paintBackground()
+        popover.contentViewController?.view.window?.displayIfNeeded()
+        popover.close()
+        popover.animates = true
+        stage.orderOut(nil)
     }
 
     @objc private func toggle() { popover.isShown ? close() : open() }
