@@ -32,49 +32,37 @@ presets and multipoint, without picking up your phone.
 
 ## Requirements
 
-- A Mac running **macOS 13 Ventura** or later
+- A Mac with Apple silicon or an Intel processor, running **macOS 13 Ventura** or later
 - **Sony WH-CH720N** headphones, paired with the Mac in System Settings → Bluetooth
-- Apple's **Command Line Tools** with Swift 5.9 or later, to build the app (see Install)
 
 Other Sony models aren't supported yet. The app only looks for the WH-CH720N.
 
 ## Install
 
-There's no ready-made download yet, so you build the app yourself. It takes about a minute.
+1. Download the **SonyHeadphones .dmg** file from the
+   [latest release](https://github.com/AzimAbdulla10/sony-headphones-macos/releases/latest).
+2. Open it and drag **SonyHeadphones** onto the **Applications** folder.
+3. Open **SonyHeadphones** from Applications. The first time, macOS says it can't verify the app
+   and won't open it. Click **Done**, then allow it once:
+   1. Open System Settings → **Privacy & Security**.
+   2. Scroll down to Security, where it says SonyHeadphones was blocked, and click
+      **Open Anyway**.
+   3. Confirm with your password or Touch ID, and click **Open Anyway** again if asked.
 
-1. Install Apple's Command Line Tools, if you haven't already:
-
-   ```bash
-   xcode-select --install
-   ```
-
-2. Download the source and install the app:
-
-   ```bash
-   git clone https://github.com/AzimAbdulla10/sony-headphones-macos.git
-   cd sony-headphones-macos
-   ./scripts/build-app.sh install
-   ```
-
-   This builds **SonyHeadphones.app**, copies it to your Applications folder (or
-   `~/Applications` if you can't write to `/Applications`) and opens it.
-
-3. When macOS asks whether the app may use Bluetooth, choose **Allow**. The app needs this to
+   macOS does this for apps that aren't signed by a developer registered with Apple. The app's
+   full source code is in this repository.
+4. When macOS asks whether the app may use Bluetooth, choose **Allow**. The app needs this to
    reach your headphones.
 
-A headphones icon appears in the menu bar. The app has no Dock icon or window.
+A headphones icon appears in the menu bar. The app has no Dock icon or window. To start it
+whenever you log in, turn on **⋮ → Open at Login**.
 
 ### Update
 
-From the `sony-headphones-macos` folder:
-
-```bash
-git pull
-./scripts/build-app.sh install
-```
-
-The installer quits the running copy and opens the new one. Your Bluetooth permission and
-settings carry over.
+Quit the app (**⋮ → Quit**), download the new `.dmg` from the
+[latest release](https://github.com/AzimAbdulla10/sony-headphones-macos/releases/latest) and drag
+the app onto Applications again, replacing the old one. macOS may ask you to allow it in Privacy &
+Security again. Your Bluetooth permission and settings carry over.
 
 ### Uninstall
 
@@ -82,7 +70,7 @@ If you turned on **Open at Login**, turn it off first. Then choose **⋮ → Qui
 **SonyHeadphones.app** from Applications to the Trash. To also remove its settings:
 
 ```bash
-defaults delete local.sony-headphones
+defaults delete io.github.azimabdulla10.sony-headphones
 ```
 
 ## Using the app
@@ -128,10 +116,21 @@ hidden.
 
 ## Building from source
 
+You need Apple's Command Line Tools with Swift 5.9 or later (`xcode-select --install`).
+
+```bash
+git clone https://github.com/AzimAbdulla10/sony-headphones-macos.git
+cd sony-headphones-macos
+./scripts/build-app.sh install  # build for this Mac, install in Applications and open it
+```
+
+A copy you build yourself opens without the Privacy & Security step. Other commands:
+
 ```bash
 swift build                     # build
 swift test                      # run the tests
 ./scripts/build-app.sh          # build build/SonyHeadphones.app without installing it
+./scripts/make-dmg.sh           # build for Apple silicon and Intel, and pack build/SonyHeadphones-<version>.dmg
 ```
 
 Renders of the panel with sample data, useful when changing the design:
