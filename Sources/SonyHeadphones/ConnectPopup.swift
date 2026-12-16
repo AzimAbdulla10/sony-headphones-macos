@@ -26,16 +26,17 @@ final class ConnectPopup {
         place(panel)
         panel.orderFrontRegardless()
 
+        // In in about 300 ms, out in 150: quick, and quicker to leave than to arrive.
         DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { self.model.visible = true }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { self.model.visible = true }
         }
         scheduleDismiss(after: 4.5)
     }
 
     private func hide() {
         dismissWork?.cancel()
-        withAnimation(.easeIn(duration: 0.25)) { model.visible = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        withAnimation(.easeIn(duration: 0.15)) { model.visible = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             guard let self, !self.model.visible else { return }
             self.panel?.orderOut(nil)
             self.panel?.contentView = nil // nothing left drawing in the background

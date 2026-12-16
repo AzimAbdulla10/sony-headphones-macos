@@ -50,21 +50,30 @@ struct PanelView: View {
     @ObservedObject var phones: Headphones
     /// Told the content's height whenever it changes, so the popover can follow it.
     var onHeight: (CGFloat) -> Void = { _ in }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            switch phones.page {
-            case .main: MainScreen(phones: phones)
-            case .ambient: AmbientScreen(phones: phones)
-            case .equalizer: EqualizerScreen(phones: phones)
-            case .devices: DevicesScreen(phones: phones)
-            }
+        // Detail screens push in from the right, from the rows that open them, and the main
+        // screen comes back from the left. Both screens are on screen while they slide, so each
+        // reports its own height and the panel follows the one being shown.
+        // `page` is captured, so a screen sliding out keeps reporting under its own page.
+        let page = phones.page
+        return ZStack(alignment: .top) {
+            screen(page)
+                .frame(width: Self.width)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Theme.background)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: PanelHeight.self, value: [page: g.size.height])
+                })
+                .id(page)
+                .transition(transition(for: page))
         }
-        .frame(width: Self.width)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Theme.background)
-        .background(GeometryReader { g in Color.clear.preference(key: PanelHeight.self, value: g.size.height) })
-        .onPreferenceChange(PanelHeight.self) { onHeight($0) }
+        .clipped()
+        .animation(.easeInOut(duration: Self.resizeDuration), value: page)
+        .onPreferenceChange(PanelHeight.self) { heights in
+            if let height = heights[phones.page] { onHeight(height) }
+        }
         // Keep the content pinned to the top while the panel grows or shrinks,
         // so nothing above a change jumps around.
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
@@ -74,9 +83,31 @@ struct PanelView: View {
     }
 }
 
+extension PanelView {
+    @ViewBuilder private func screen(_ page: Headphones.Page) -> some View {
+        switch page {
+        case .main: MainScreen(phones: phones)
+        case .ambient: AmbientScreen(phones: phones)
+        case .equalizer: EqualizerScreen(phones: phones)
+        case .devices: DevicesScreen(phones: phones)
+        }
+    }
+
+    /// The main screen always sits to the left of the detail screens, so it enters and leaves
+    /// on that side whichever way you go. With Reduce Motion, screens only fade.
+    private func transition(for page: Headphones.Page) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .move(edge: page == .main ? .leading : .trailing)
+    }
+}
+
+/// Each screen's height, by screen: while two screens slide past each other, the panel
+/// should take the height of the one being shown, not the taller of the two.
 private struct PanelHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    static let defaultValue: [Headphones.Page: CGFloat] = [:]
+    static func reduce(value: inout [Headphones.Page: CGFloat], nextValue: () -> [Headphones.Page: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
 }
 
 struct MainScreen: View {
