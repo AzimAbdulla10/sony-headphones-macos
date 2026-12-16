@@ -39,9 +39,9 @@ enum Snapshot {
         if args.contains("devices") { phones.page = .devices }
         if args.contains("nc") { phones.noiseMode = .cancel }
         phones.devices = [
-            PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "Azim's S23 Ultra", slot: 2),
-            PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "Azim’s MacBook Air", slot: 1),
-            PairedDevice(address: "AA:AA:AA:AA:AA:03", name: "AZIMS-PC", slot: 0),
+            PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "iPhone", slot: 2),
+            PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "MacBook Air", slot: 1),
+            PairedDevice(address: "AA:AA:AA:AA:AA:03", name: "Windows PC", slot: 0),
         ]
         phones.playbackAddress = "AA:AA:AA:AA:AA:02"
 
