@@ -90,6 +90,7 @@ extension PanelView {
         case .ambient: AmbientScreen(phones: phones)
         case .equalizer: EqualizerScreen(phones: phones)
         case .devices: DevicesScreen(phones: phones)
+        case .settings: SettingsScreen(phones: phones)
         }
     }
 
@@ -500,6 +501,7 @@ struct QuickRows: View {
 
     static func hasRows(_ phones: Headphones) -> Bool {
         hasAmbientSettings(phones) || phones.features.equalizer != nil || phones.features.multipoint != nil
+            || phones.features.hasSettings
     }
 
     var body: some View {
@@ -507,6 +509,7 @@ struct QuickRows: View {
         let connectedCount = phones.devices.filter(\.connected).count
         let hasEQ = phones.features.equalizer != nil
         let hasDevices = phones.features.multipoint != nil
+        let hasSettings = phones.features.hasSettings
         VStack(spacing: 0) {
             // Always there, folded shut outside Ambient mode, so it can fold open and shut
             // smoothly with the rows below sliding into its place.
@@ -518,7 +521,7 @@ struct QuickRows: View {
                          action: { phones.page = .ambient }) {
                     Glyph(kind: .ambient, color: Theme.text)
                 }
-                if hasEQ || hasDevices { RowDivider() }
+                if hasEQ || hasDevices || hasSettings { RowDivider() }
             }
             .frame(height: ambient ? nil : 0, alignment: .top)
             .clipped()
@@ -529,13 +532,19 @@ struct QuickRows: View {
                 PanelRow(title: "Equalizer", value: phones.eqPresetName ?? "", action: { phones.page = .equalizer }) {
                     Glyph(kind: .eqSliders, color: Theme.text)
                 }
-                if hasDevices { RowDivider() }
+                if hasDevices || hasSettings { RowDivider() }
             }
             if hasDevices {
                 PanelRow(title: playing == nil ? "Devices" : "Playing on",
                          value: playing?.name ?? (connectedCount > 0 ? "\(connectedCount) connected" : ""),
                          action: { phones.page = .devices }) {
                     Image(systemName: "speaker.wave.2.fill").font(.system(size: 12))
+                }
+                if hasSettings { RowDivider() }
+            }
+            if hasSettings {
+                PanelRow(title: "Settings", value: "", action: { phones.page = .settings }) {
+                    Image(systemName: "gearshape").font(.system(size: 13))
                 }
             }
         }
@@ -634,6 +643,108 @@ extension NoiseMode {
     }
     var sonyName: String {
         switch self { case .cancel: "Noise Canceling"; case .ambient: "Ambient Sound"; case .off: "Off" }
+    }
+}
+
+// MARK: - Settings
+
+/// The headphones' own settings, each only where the device has it.
+struct SettingsScreen: View {
+    @ObservedObject var phones: Headphones
+
+    var body: some View {
+        let f = phones.features
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Settings") { phones.page = .main }
+            VStack(spacing: 14) {
+                if f.autoPowerOff != nil || f.pauseWhenTakenOff != nil {
+                    VStack(spacing: 0) {
+                        SectionLabel(text: "Power")
+                        RowGroup {
+                            if f.autoPowerOff != nil {
+                                SettingRow(icon: "power", title: "Auto power off") {
+                                    Picker("Auto power off", selection: Binding(
+                                        get: { phones.autoPowerOff ?? AutoPowerOffMessages.off },
+                                        set: { phones.setAutoPowerOff($0) })) {
+                                        ForEach(autoOffOptions, id: \.self) { code in
+                                            Text(AutoPowerOffMessages.label(code)).tag(code)
+                                        }
+                                    }
+                                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                                    .disabled(phones.autoPowerOff == nil)
+                                }
+                                if f.pauseWhenTakenOff != nil { RowDivider() }
+                            }
+                            if f.pauseWhenTakenOff != nil {
+                                SettingRow(icon: "pause.circle", title: "Pause when taken off") {
+                                    toggle("Pause when taken off", phones.pauseWhenTakenOff, phones.setPauseWhenTakenOff)
+                                }
+                            }
+                        }
+                    }
+                }
+                if f.dsee != nil || f.connectionMode != nil {
+                    VStack(spacing: 0) {
+                        SectionLabel(text: "Sound")
+                        RowGroup {
+                            if f.dsee != nil {
+                                SettingRow(icon: "waveform", title: phones.dseeName) {
+                                    toggle(phones.dseeName, phones.dsee, phones.setDSEE)
+                                }
+                                .help("Restores detail lost in compressed music")
+                                if f.connectionMode != nil { RowDivider() }
+                            }
+                            if f.connectionMode != nil {
+                                SettingRow(icon: "antenna.radiowaves.left.and.right", title: "Prioritise") {
+                                    Picker("Prioritise", selection: Binding(
+                                        get: { phones.connectionMode ?? ConnectionModeMessages.soundQuality },
+                                        set: { phones.setConnectionMode($0) })) {
+                                        ForEach(phones.connectionModes, id: \.self) { mode in
+                                            Text(ConnectionModeMessages.label(mode)).tag(mode)
+                                        }
+                                    }
+                                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                                    .disabled(phones.connectionMode == nil)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 12)
+        }
+    }
+
+    /// The device's options, or the usual ones until it lists them; always including the current one.
+    private var autoOffOptions: [UInt8] {
+        var options = phones.autoPowerOffOptions.isEmpty ? [0x11, 0x00, 0x01, 0x02, 0x03] : phones.autoPowerOffOptions
+        if let current = phones.autoPowerOff, !options.contains(current) { options.append(current) }
+        return options
+    }
+
+    /// A switch that waits for the device's value before it can be used.
+    private func toggle(_ label: String, _ value: Bool?, _ set: @escaping (Bool) -> Void) -> some View {
+        Toggle(label, isOn: Binding(get: { value ?? false }, set: set))
+            .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            .disabled(value == nil)
+    }
+}
+
+/// An icon, a title and a control on the right, at the height of the other rows.
+struct SettingRow<Control: View>: View {
+    let icon: String
+    let title: String
+    @ViewBuilder var control: Control
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 13)).frame(width: 18, height: 18)
+            Text(title).font(.system(size: 13.5)).lineLimit(1)
+            Spacer(minLength: 8)
+            control
+        }
+        .foregroundStyle(Theme.text)
+        .padding(.horizontal, 12).frame(height: 40)
     }
 }
 

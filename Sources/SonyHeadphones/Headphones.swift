@@ -75,7 +75,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     @Published var showLog = false
     /// Which screen the panel shows.
     @Published var page: Page = .main
-    enum Page { case main, ambient, equalizer, devices }
+    enum Page { case main, ambient, equalizer, devices, settings }
 
     enum Link: Equatable { case connected, connecting, notConnected, notPaired, bluetoothOff, failed }
     var connected: Bool { link == .connected }
