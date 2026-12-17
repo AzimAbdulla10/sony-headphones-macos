@@ -210,3 +210,8 @@ Sony's image server when needed, and they are not part of this repository.
   is used.
 - The table of model pictures comes from [acouplet](https://github.com/baglayan/acouplet) (MIT);
   its licence notice is in `Sources/SonyHeadphones/ModelCatalog.swift`.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The table of model pictures in
+`Sources/SonyHeadphones/ModelCatalog.swift` comes from acouplet under its own MIT licence.
