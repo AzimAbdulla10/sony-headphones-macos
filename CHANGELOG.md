@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (18 December 2026)
+
+- Older models (WH-1000XM4, WF-1000XM3 and earlier): auto power off and pause when taken off
+  are now saved with the same command a working WH-1000XM4 app uses. Before, changing them
+  could do nothing on these models.
+- Auto power off: "Off" and "When taken off" are sent the way Gadgetbridge sends them, on all
+  models.
+
 ## 1.3 (17 December 2026)
 
 - Settings screen, opened from the main panel, with the headphones' own settings where the
