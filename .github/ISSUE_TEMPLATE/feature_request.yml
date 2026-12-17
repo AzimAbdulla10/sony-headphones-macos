@@ -1,0 +1,23 @@
+name: Add a feature for my model
+description: Your headphones can do something in Sony's app that this app doesn't offer yet.
+labels: [enhancement]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Headphone model
+    validations:
+      required: true
+  - type: textarea
+    id: feature
+    attributes:
+      label: The feature
+      description: What it's called in Sony | Sound Connect, and what it does.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Protocol log (optional)
+      description: ⋮ → Show protocol log while connecting helps: it lists the functions your headphones report.
+      render: text
