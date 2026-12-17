@@ -50,6 +50,36 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         let labels = bandInfo?.labels ?? []
         return labels.count == eqBands.count ? labels : EQMessages.defaultLabels(count: eqBands.count)
     }
+    /// The bands can be changed by hand (the device has a customisable EQ and has reported it).
+    var eqEditable: Bool {
+        guard let dialect, let eq = features.equalizer, !eqRaw.isEmpty else { return false }
+        return EQMessages.isCustomizable(eq.inquiredType, dialect: dialect)
+    }
+    /// How far a band goes either way, in dB.
+    var eqRange: Int { EQMessages.Layout(count: eqRaw.count, info: bandInfo, stepCount: eqSteps).offset }
+
+    /// A hand-made curve: kept under the current custom preset, or Manual / Custom 1 when a
+    /// fixed preset was on, as Sony's app does.
+    func setEQBands(_ bands: [Int], clearBass: Int?) {
+        guard eqEditable, let dialect, let eq = features.equalizer else { return }
+        let layout = EQMessages.Layout(count: eqRaw.count, info: bandInfo, stepCount: eqSteps)
+        let steps = layout.steps(bands: bands, clearBass: clearBass)
+        let preset = EQMessages.customPreset(current: eqPreset, available: eqPresets.map(\.id))
+        eqPreset = preset
+        eqRaw = steps
+        updateBands()
+        send(EQMessages.setBands(steps, preset: preset, type: eq.inquiredType, dialect: dialect, ultMode: ultMode))
+    }
+
+    /// For the snapshot tool: an equalizer as a device would report it, without a connection.
+    func previewEqualizer(dialect: Dialect, steps: [UInt8], bandInfo info: EQMessages.BandInfo?, stepCount: Int) {
+        self.dialect = dialect
+        bandInfo = info
+        eqSteps = stepCount
+        eqRaw = steps
+        updateBands()
+    }
+
     var eqPresetName: String? { eqPreset.map { id in eqPresets.first { $0.id == id }?.name ?? EQMessages.name(id) } }
 
     // Settings screen, each nil until the device reports it.
