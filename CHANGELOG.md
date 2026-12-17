@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4 (18 December 2026)
+
+- Set the equalizer by hand: drag each band, and Clear Bass, up or down on the curve. The curve
+  is saved under your headphones' Manual preset when a fixed preset was on, or under the Custom
+  preset you're editing, as Sony's app does. Offered on models whose equalizer can be customised.
+
 ## 1.3.1 (18 December 2026)
 
 - Older models (WH-1000XM4, WF-1000XM3 and earlier): auto power off and pause when taken off
