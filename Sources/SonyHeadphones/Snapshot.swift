@@ -90,6 +90,17 @@ enum Snapshot {
         if args.contains("eq") { phones.page = .equalizer }
         if args.contains("ambient") { phones.page = .ambient }
         if args.contains("devices") { phones.page = .devices }
+        if args.contains("settings") {
+            phones.page = .settings
+            phones.features.autoPowerOff = 0x04
+            phones.features.pauseWhenTakenOff = 0x01
+            phones.features.dsee = 0x01
+            phones.features.connectionMode = 0x00
+            phones.autoPowerOff = 0x02
+            phones.pauseWhenTakenOff = true
+            phones.dsee = false
+            phones.connectionMode = 0x00
+        }
         if args.contains("nc") || phones.features.noise?.hasAmbient == false { phones.noiseMode = .cancel }
         phones.devices = [
             PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "iPhone", slot: 2),
@@ -106,6 +117,30 @@ enum Snapshot {
             view = AnyView(ConnectCard(model: model).background(Color(.sRGB, white: 0.85)))
         } else {
             view = AnyView(PanelView(phones: phones))
+        }
+        // `window` draws through a real (off-screen) window, which shows native controls such as
+        // switches and menus; the plain renderer leaves placeholders for them.
+        if args.contains("window") {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let host = NSHostingView(rootView: view.frame(width: PanelView.width).fixedSize(horizontal: false, vertical: true))
+            let size = host.fittingSize
+            let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: size.width, height: size.height),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.orderFrontRegardless()
+            let end = Date().addingTimeInterval(0.6)
+            while Date() < end {
+                if let e = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.02), inMode: .default, dequeue: true) { app.sendEvent(e) }
+            }
+            guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution]),
+                  let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else {
+                print("snapshot failed"); exit(1)
+            }
+            try? png.write(to: URL(fileURLWithPath: args[i + 1]))
+            print("wrote \(args[i + 1])")
+            exit(0)
         }
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
