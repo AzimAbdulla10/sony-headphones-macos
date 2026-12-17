@@ -305,6 +305,16 @@ struct SettingsTests {
         #expect(AutoPowerOffMessages.parse([0x23, 0x00, 0x50, 0x00], type: 0x04, dialect: .v2) == nil)
     }
 
+    /// Captured from a WH-CH720N: auto power off at 15 minutes, DSEE on, stable connection.
+    @Test func wHCH720NAsCaptured() {
+        #expect(AutoPowerOffMessages.parseCapability([0x21, 0x04, 0x05, 0x04, 0x01, 0x02, 0x03, 0x11], type: 0x04, dialect: .v2)
+            == [0x11, 0x04, 0x01, 0x02, 0x03])
+        #expect(AutoPowerOffMessages.parse([0x27, 0x04, 0x04, 0x04], type: 0x04, dialect: .v2)! == (0x04, 0x04))
+        #expect(DSEEMessages.parseName([0xE1, 0x01, 0x01], type: 0x01) == "DSEE")
+        #expect(DSEEMessages.parse([0xE7, 0x01, 0x01], type: 0x01, dialect: .v2) == true)
+        #expect(ConnectionModeMessages.parse([0xE7, 0x00, 0x01], type: 0x00, dialect: .v2) == ConnectionModeMessages.stableConnection)
+    }
+
     @Test func pauseWhenTakenOff() {
         #expect(PauseMessages.parse([0xF9, 0x01, 0x00], type: 0x01, dialect: .v2) == true)
         #expect(PauseMessages.set(false, type: 0x01, dialect: .v2) == [0xF8, 0x01, 0x01])
