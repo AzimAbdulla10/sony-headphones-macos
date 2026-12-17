@@ -52,6 +52,10 @@ enum Snapshot {
         let name = args.first { $0.hasPrefix("model=") }.map { String($0.dropFirst(6)) } ?? "WH-CH720N"
         phones.deviceName = name
         phones.model = ModelCatalog.model(named: name)
+        // `color=0x05` picks that colour's picture (Sony's colour codes: 0x01 black, 0x03 silver, …).
+        if let arg = args.first(where: { $0.hasPrefix("color=0x") }), let code = UInt8(arg.dropFirst(8), radix: 16) {
+            phones.color = code
+        }
         let buds = phones.model?.form == .earbuds
         phones.features = .fallback(dialect: .v2, earbuds: buds, table2: true)
         // Feature variations: noise=none|ambient|nc, noeq, nomulti.
