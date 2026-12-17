@@ -1,5 +1,16 @@
 # Sony Headphone Control for macOS
 
+<p align="center">
+  <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/releases/latest"><img src="https://img.shields.io/github/v/release/AzimAbdulla10/sony-headphones-macos?label=download&color=8c97ee" alt="Latest release"></a>
+  <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/releases"><img src="https://img.shields.io/github/downloads/AzimAbdulla10/sony-headphones-macos/total?color=8c97ee" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-555" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-555" alt="Apple silicon and Intel">
+  <img src="https://img.shields.io/badge/models-49-555" alt="49 models">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-555" alt="MIT licence"></a>
+</p>
+
+<p align="center"><b><a href="https://github.com/AzimAbdulla10/sony-headphones-macos/releases/latest">Download the latest version</a></b> · free, for macOS 13 or later · <a href="CHANGELOG.md">What's new</a></p>
+
 Control your Sony headphones and earbuds from the Mac menu bar: battery, noise control, equalizer
 presets and multipoint, without picking up your phone. Works with the models Sony's own app
 supports, and shows only the controls your model has.
