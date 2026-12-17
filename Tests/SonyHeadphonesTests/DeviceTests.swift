@@ -238,6 +238,40 @@ struct EqualizerTests {
         #expect(EQMessages.setPreset(0x10, type: 0x03, dialect: .v1, ultMode: 0x01) == [0x58, 0x03, 0x10, 0x00])
     }
 
+    /// Gadgetbridge's custom-band test vectors: v2 `58 00 A0 06 CB…`, v1 `58 01 FF 06 CB…`, with
+    /// Clear Bass first on those devices.
+    @Test func writingCustomBands() {
+        let layout = EQMessages.Layout(count: 6, info: nil, stepCount: nil)
+        let v2 = layout.steps(bands: [0, 1, 2, 3, 5], clearBass: -6)
+        #expect(EQMessages.setBands(v2, preset: 0xA0, type: 0x00, dialect: .v2, ultMode: nil)
+            == [0x58, 0x00, 0xA0, 0x06, 0x04, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F])
+        let v1 = layout.steps(bands: [-3, -7, 0, 2, 9], clearBass: 7)
+        #expect(EQMessages.setBands(v1, preset: 0xA1, type: 0x01, dialect: .v1, ultMode: nil)
+            == [0x58, 0x01, 0xFF, 0x06, 0x11, 0x07, 0x03, 0x0A, 0x0C, 0x13])
+    }
+
+    /// The WH-CH720N puts Clear Bass last; values out of range are clamped.
+    @Test func clearBassGoesBackInItsPlace() {
+        let info = EQMessages.BandInfo(entries: ["400", "1k", "2.5k", "6.3k", "16k", nil])
+        let layout = EQMessages.Layout(count: 6, info: info, stepCount: 21)
+        #expect(layout.clearBassAt == 5)
+        #expect(layout.steps(bands: [4, 3, 1, 2, -12], clearBass: 10) == [0x0E, 0x0D, 0x0B, 0x0C, 0x00, 0x14])
+        // Round trip with the decoder.
+        let steps = layout.steps(bands: [1, -2, 3, -4, 5], clearBass: -1)
+        let db = EQMessages.decibels(steps, info: info, stepCount: 21)
+        #expect(db.bands == [1, -2, 3, -4, 5])
+        #expect(db.clearBass == -1)
+    }
+
+    @Test func whichPresetKeepsACustomCurve() {
+        #expect(EQMessages.customPreset(current: 0xA2, available: [0x00, 0xA0, 0xA1, 0xA2]) == 0xA2)
+        #expect(EQMessages.customPreset(current: 0x15, available: [0x00, 0xA0, 0xA1, 0xA2]) == 0xA0)
+        #expect(EQMessages.customPreset(current: 0x15, available: [0x00, 0x10, 0xA1, 0xA2]) == 0xA1)
+        #expect(EQMessages.isCustomizable(0x00, dialect: .v2))
+        #expect(!EQMessages.isCustomizable(0x02, dialect: .v2))
+        #expect(!EQMessages.isCustomizable(0x03, dialect: .v1))
+    }
+
     @Test func bandFrequencies() {
         let p: [UInt8] = [0x5B, 0x00, 3, 0x01, 0x01, 0x90, 0x01, 0x03, 0xE8, 0x01, 0x09, 0xC4]
         #expect(EQMessages.parseBandInfo(p)?.labels == ["400", "1k", "2.5k"])

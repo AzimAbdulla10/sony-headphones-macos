@@ -548,25 +548,63 @@ enum EQMessages {
     /// Clear Bass sits comes from the band information; without it, six values put it first
     /// (as the devices behind Gadgetbridge's and mos9527's tests do).
     static func decibels(_ steps: [UInt8], info: BandInfo?, stepCount: Int?) -> (bands: [Int], clearBass: Int?) {
-        let values = steps.map(Int.init)
-        let offset: Int
-        if values.count == 6 { offset = 10 }
-        else if let s = stepCount, s >= 3, s % 2 == 1 { offset = (s - 1) / 2 }
-        else if values.count == 10 { offset = 6 }
-        else { offset = 10 }
-        let db = values.map { $0 - offset }
-        let clearBassAt: Int?
-        if let info, info.entries.count == values.count {
-            clearBassAt = info.entries.firstIndex { $0 == nil }
-        } else if let info, info.labels.count == values.count {
-            clearBassAt = nil
-        } else {
-            clearBassAt = values.count == 6 ? 0 : nil
-        }
-        guard let at = clearBassAt else { return (db, nil) }
+        let layout = Layout(count: steps.count, info: info, stepCount: stepCount)
+        let db = steps.map { Int($0) - layout.offset }
+        guard let at = layout.clearBassAt else { return (db, nil) }
         var bands = db
         let clearBass = bands.remove(at: at)
         return (bands, clearBass)
+    }
+
+    /// How a device's EQ values are laid out: the raw value for 0 dB, and where Clear Bass sits.
+    struct Layout: Equatable {
+        let count: Int
+        /// Raw value for 0 dB; a band goes from -offset to +offset dB.
+        let offset: Int
+        let clearBassAt: Int?
+
+        init(count: Int, info: BandInfo?, stepCount: Int?) {
+            self.count = count
+            if count == 6 { offset = 10 }
+            else if let s = stepCount, s >= 3, s % 2 == 1 { offset = (s - 1) / 2 }
+            else if count == 10 { offset = 6 }
+            else { offset = 10 }
+            if let info, info.entries.count == count {
+                clearBassAt = info.entries.firstIndex { $0 == nil }
+            } else if let info, info.labels.count == count {
+                clearBassAt = nil
+            } else {
+                clearBassAt = count == 6 ? 0 : nil
+            }
+        }
+
+        /// Raw values for these levels, Clear Bass put back in its place, each kept in range.
+        func steps(bands: [Int], clearBass: Int?) -> [UInt8] {
+            var db = bands
+            if let at = clearBassAt { db.insert(clearBass ?? 0, at: min(at, db.count)) }
+            return db.map { UInt8(clamping: min(max($0, -offset), offset) + offset) }
+        }
+    }
+
+    /// Whether the bands can be changed: the customisable preset-EQ variants, not the presets-only one.
+    static func isCustomizable(_ type: UInt8, dialect: Dialect) -> Bool {
+        dialect == .v1 ? type == 0x01 : [0x00, 0x03, 0x04].contains(type)
+    }
+
+    /// Sets the band values. v2 keeps them under a custom preset (Manual, Custom 1…), as Sony's app
+    /// does; v1 sends them with no preset (0xFF), as Gadgetbridge and a working WH-1000XM4 app do.
+    static func setBands(_ steps: [UInt8], preset: UInt8, type: UInt8, dialect: Dialect, ultMode: UInt8?) -> [UInt8] {
+        let count = UInt8(clamping: steps.count)
+        if dialect == .v1 { return [0x58, type, 0xFF, count] + steps }
+        if isULT(type, dialect: dialect) { return [0x58, type, preset, ultMode ?? 0x00, count] + steps }
+        return [0x58, type, preset, count] + steps
+    }
+
+    /// The preset to keep a hand-made curve under: the current one if it's custom, else the
+    /// device's Manual preset, else its first custom one.
+    static func customPreset(current: UInt8?, available: [UInt8]) -> UInt8 {
+        if let current, (0xA0...0xA5).contains(current) { return current }
+        return available.first { $0 == 0xA0 } ?? available.first { (0xA1...0xA5).contains($0) } ?? 0xA0
     }
 
     /// Fallback band names when the device doesn't send frequencies.
