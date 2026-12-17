@@ -21,6 +21,8 @@ supports, and shows only the controls your model has.
 - **Ambient Sound level.** Set how much outside sound comes through, and turn Focus on Voice on or
   off, where your model has them.
 - **Equalizer.** Pick from your model's presets and see the curve and Clear Bass level.
+- **Settings.** Auto power off, pause when taken off, DSEE and sound quality or stable
+  connection, where your model has them.
 - **Multipoint.** See which devices the headphones are connected to, choose which one plays, and
   connect another paired device. Right-click a connected device to disconnect it.
 - **Connects by itself.** Whenever the headphones connect to your Mac, including after sleep or a
@@ -103,7 +105,7 @@ Click the headphones icon in the menu bar to open the panel.
 
 - **Change noise control** with the three buttons under the battery level.
 - **Open a detail screen** with the rows at the bottom: Ambient level (in Ambient Sound mode),
-  Equalizer and Playing on. Use **<** at the top left to go back.
+  Equalizer, Playing on and Settings, for the ones your model has. Use **<** at the top left to go back.
 - **The ⋮ menu** at the top right has:
   - **Refresh**: read battery, noise control and equalizer from the headphones again
   - **Show protocol log**: for troubleshooting (see below)
