@@ -142,31 +142,57 @@ The app's log goes to the macOS system log with device names and addresses hidde
 
 ## Building from source
 
-You need Apple's Command Line Tools with Swift 5.9 or later (`xcode-select --install`).
+Most people should download the app from the latest release instead (see Install). To build it
+yourself you need Apple's Command Line Tools with Swift 5.9 or later. Install them with:
+
+```bash
+xcode-select --install
+```
+
+Then download the source, build the app for your Mac, install it in Applications and open it:
 
 ```bash
 git clone https://github.com/AzimAbdulla10/sony-headphones-macos.git
-cd sony-headphones-macos
-./scripts/build-app.sh install  # build for this Mac, install in Applications and open it
 ```
-
-A copy you build yourself opens without the Privacy & Security step. Other commands:
 
 ```bash
-swift build                     # build
-swift test                      # run the tests
-./scripts/build-app.sh          # build "build/Sony Headphone Control.app" without installing it
-./scripts/make-dmg.sh           # build for Apple silicon and Intel, and pack build/SonyHeadphoneControl-<version>.dmg
+cd sony-headphones-macos
 ```
+
+```bash
+./scripts/build-app.sh install
+```
+
+A copy you build yourself opens without the Privacy & Security step.
+
+If the build stops with `xcrun: error: unable to lookup item 'PlatformPath'`, the Command Line
+Tools are out of date or damaged. Install the latest version from Software Update, or remove and
+reinstall them:
+
+```bash
+sudo rm -rf /Library/Developer/CommandLineTools
+```
+
+```bash
+xcode-select --install
+```
+
+Other commands, run from the `sony-headphones-macos` folder:
+
+- Build: `swift build`
+- Run the tests: `swift test`
+- Build `build/Sony Headphone Control.app` without installing it: `./scripts/build-app.sh`
+- Build for Apple silicon and Intel and pack the installer `build/SonyHeadphoneControl-<version>.dmg`:
+  `./scripts/make-dmg.sh`
 
 Renders of the panel with sample data, useful when changing the design:
 
-```bash
-swift run SonyHeadphones --snapshot out.png              # main screen
-swift run SonyHeadphones --snapshot out.png eq           # or ambient, devices, popup
-swift run SonyHeadphones --snapshot out.png link=failed  # not-connected states: failed, bluetoothOff, notPaired…
-swift run SonyHeadphones --demo-popup                    # show the connection notification on screen
-```
+- Main screen: `swift run SonyHeadphones --snapshot out.png`
+- A detail screen: add `eq`, `ambient`, `devices` or `popup`
+- Another model: add for example `model=WF-C700N`; leave features out with `noise=none`,
+  `noise=ambient`, `noise=nc`, `noeq` or `nomulti`
+- A not-connected state: add `link=failed`, `link=bluetoothOff` or `link=notPaired`
+- The connection notification on screen: `swift run SonyHeadphones --demo-popup`
 
 ## Legal
 
