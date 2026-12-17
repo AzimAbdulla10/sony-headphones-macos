@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.3 (17 December 2026)
+
+- Settings screen, opened from the main panel, with the headphones' own settings where the
+  model has them: auto power off, pause when taken off, DSEE, and sound quality or stable
+  connection. Works with older and newer models.
+- README: the build-from-source commands paste correctly into Terminal, and there's a fix for
+  the Command Line Tools "PlatformPath" error.
+
+## 1.2 (17 December 2026)
+
+- The app is now called Sony Headphone Control. Settings and the Bluetooth permission carry over.
+
+## 1.1 (17 December 2026)
+
+- Works with the Sony headphones and earbuds that Sony | Sound Connect supports, not only the
+  WH-CH720N. The app asks the headphones which features they have and shows only those:
+  one battery or left, right and case; the noise modes the model has; its own equalizer presets
+  and bands; multipoint.
+- Each model's official picture, downloaded from Sony's image server the first time it connects.
+- New app icon. Sony's product photos are no longer part of the app.
+- The equalizer curve and Clear Bass are read in the order the headphones report them.
+
+## 1.0 (16 December 2026)
+
+- First release, for the WH-CH720N: battery in the menu bar, noise cancelling, ambient sound
+  level and Focus on Voice, equalizer presets, multipoint, automatic connecting and a
+  notification when the headphones connect.
