@@ -302,6 +302,8 @@ struct SettingsTests {
         // v1 as a working WH-1000XM4 client sends it.
         #expect(AutoPowerOffMessages.set(0x10, type: 0x04, dialect: .v1) == [0xF8, 0x04, 0x01, 0x10, 0x00])
         #expect(AutoPowerOffMessages.parse([0xF7, 0x04, 0x01, 0x01, 0x01], type: 0x04, dialect: .v1)! == (0x01, 0x01))
+        // "When taken off", as a WH-1000XM4 reports it.
+        #expect(AutoPowerOffMessages.parse([0xF9, 0x04, 0x01, 0x10, 0x00], type: 0x04, dialect: .v1)! == (0x10, 0x00))
         // Battery replies on the same device are not mistaken for it.
         #expect(AutoPowerOffMessages.parse([0x23, 0x00, 0x50, 0x00], type: 0x04, dialect: .v2) == nil)
     }
