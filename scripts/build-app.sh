@@ -1,12 +1,13 @@
 #!/bin/bash
-# Builds build/SonyHeadphones.app.
+# Builds "build/Sony Headphone Control.app".
 #   ./scripts/build-app.sh             build for this Mac
 #   ./scripts/build-app.sh install     build for this Mac, put it in Applications and open it
 #   ./scripts/build-app.sh universal   build for both Apple silicon and Intel Macs (for releases)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="build/SonyHeadphones.app"
+NAME="Sony Headphone Control"
+APP="build/$NAME.app"
 ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Support/Info.plist)
 
 if [ "${1:-}" = "universal" ]; then
@@ -42,8 +43,9 @@ if [ "${1:-}" = "install" ]; then
     mkdir -p "$DEST"
     # Replace a running copy (also one started with `swift run`)
     if pkill -x SonyHeadphones; then sleep 1; fi
-    rm -rf "$DEST/SonyHeadphones.app"
+    # Also remove the copy from before the rename (version 1.1 and older).
+    rm -rf "$DEST/$NAME.app" "$DEST/SonyHeadphones.app"
     cp -R "$APP" "$DEST/"
-    open "$DEST/SonyHeadphones.app"
-    echo "Installed $DEST/SonyHeadphones.app"
+    open "$DEST/$NAME.app"
+    echo "Installed $DEST/$NAME.app"
 fi
