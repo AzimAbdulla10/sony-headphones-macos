@@ -85,8 +85,9 @@ enum Snapshot {
         phones.noiseMode = .ambient
         phones.ambientLevel = 14
         phones.eqPreset = 0xA1
-        phones.eqBands = [3, 1, -2, 2, 5]
-        phones.eqClearBass = 4
+        // A WH-CH720N's layout: five bands, then Clear Bass.
+        phones.previewEqualizer(dialect: .v2, steps: [13, 11, 8, 12, 15, 14],
+                                bandInfo: .init(entries: ["400", "1k", "2.5k", "6.3k", "16k", nil]), stepCount: 21)
         if args.contains("eq") { phones.page = .equalizer }
         if args.contains("ambient") { phones.page = .ambient }
         if args.contains("devices") { phones.page = .devices }
