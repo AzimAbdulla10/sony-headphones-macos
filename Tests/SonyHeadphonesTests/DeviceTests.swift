@@ -45,6 +45,11 @@ struct FeatureTests {
         #expect(f.noise == .init(inquiredType: 0x17, hasCancelling: true, hasAmbient: true, hasLevel: true))
         #expect(f.equalizer == .init(inquiredType: 0x00))
         #expect(f.multipoint == .init(inquiredType: 0x00, classOfDevice: false, canSwitch: true, canConnect: true))
+        // Auto power off, DSEE and connection quality, but not pause when taken off.
+        #expect(f.autoPowerOff == 0x04)
+        #expect(f.dsee == 0x01)
+        #expect(f.connectionMode == 0x00)
+        #expect(f.pauseWhenTakenOff == nil)
         let presets = EQMessages.parseCapability([0x51, 0x00, 0x06, 0x15, 0x0C, 0x00, 0x00, 0x10, 0x00, 0x11, 0x00, 0x12, 0x00,
                                                   0x13, 0x00, 0x14, 0x00, 0x15, 0x00, 0x16, 0x00, 0x17, 0x00, 0xA0, 0x00,
                                                   0xA1, 0x00, 0xA2, 0x00], type: 0x00, dialect: .v2)?.presets
@@ -268,5 +273,61 @@ struct CatalogTests {
 
     @Test func everyModelHasAPicture() {
         for model in ModelCatalog.all { #expect(model.picture(color: nil) != nil, "\(model.name)") }
+    }
+}
+
+struct SettingsTests {
+    @Test func featuresPerDialect() {
+        let v2 = DeviceFeatures(dialect: .v2, table1: [0x25, 0xF1, 0xED, 0xE7], table2: [])
+        #expect(v2.autoPowerOff == 0x05)
+        #expect(v2.pauseWhenTakenOff == 0x01)
+        #expect(v2.dsee == 0x0B)
+        #expect(v2.connectionMode == 0x05)
+        let v1 = DeviceFeatures(dialect: .v1, table1: [0xF4, 0xF3, 0xE2, 0xE1], table2: [])
+        #expect(v1.autoPowerOff == 0x04)
+        #expect(v1.pauseWhenTakenOff == 0x03)
+        #expect(v1.dsee == 0x02)
+        #expect(v1.connectionMode == 0x01)
+        #expect(!DeviceFeatures(dialect: .v2, table1: [0x20], table2: []).hasSettings)
+    }
+
+    @Test func autoPowerOff() {
+        #expect(AutoPowerOffMessages.parseCapability([0x21, 0x04, 0x05, 0x00, 0x01, 0x02, 0x03, 0x11], type: 0x04, dialect: .v2)
+            == [0x11, 0x00, 0x01, 0x02, 0x03])
+        #expect(AutoPowerOffMessages.parse([0x29, 0x04, 0x02, 0x02], type: 0x04, dialect: .v2)! == (0x02, 0x02))
+        // Gadgetbridge's values: 1 hour = 02 02, off = 11 00 (keeping the last time).
+        #expect(AutoPowerOffMessages.set(0x02, last: 0x00, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x02, 0x02])
+        #expect(AutoPowerOffMessages.set(0x11, last: 0x00, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x11, 0x00])
+        #expect(AutoPowerOffMessages.set(0x10, last: 0x01, type: 0x05, dialect: .v2) == [0x28, 0x05, 0x10, 0x01])
+        #expect(AutoPowerOffMessages.set(0x00, last: 0x00, type: 0x04, dialect: .v1) == [0xFC, 0x04, 0x01, 0x00, 0x00])
+        #expect(AutoPowerOffMessages.parse([0xF7, 0x04, 0x01, 0x01, 0x01], type: 0x04, dialect: .v1)! == (0x01, 0x01))
+        // Battery replies on the same device are not mistaken for it.
+        #expect(AutoPowerOffMessages.parse([0x23, 0x00, 0x50, 0x00], type: 0x04, dialect: .v2) == nil)
+    }
+
+    @Test func pauseWhenTakenOff() {
+        #expect(PauseMessages.parse([0xF9, 0x01, 0x00], type: 0x01, dialect: .v2) == true)
+        #expect(PauseMessages.set(false, type: 0x01, dialect: .v2) == [0xF8, 0x01, 0x01])
+        #expect(PauseMessages.parse([0xF7, 0x03, 0x00, 0x01], type: 0x03, dialect: .v1) == true)
+        #expect(PauseMessages.set(true, type: 0x03, dialect: .v1) == [0xFC, 0x03, 0x00, 0x01])
+    }
+
+    @Test func dsee() {
+        // Gadgetbridge's v2 test vector: DSEE on = E8 01 01.
+        #expect(DSEEMessages.set(true, type: 0x01, dialect: .v2) == [0xE8, 0x01, 0x01])
+        #expect(DSEEMessages.parse([0xE9, 0x01, 0x00], type: 0x01, dialect: .v2) == false)
+        #expect(DSEEMessages.parseName([0xE1, 0x01, 0x02], type: 0x01) == "DSEE Extreme")
+        #expect(DSEEMessages.set(true, type: 0x02, dialect: .v1) == [0xE8, 0x02, 0x00, 0x01])
+        #expect(DSEEMessages.parse([0xE7, 0x02, 0x00, 0x01], type: 0x02, dialect: .v1) == true)
+    }
+
+    @Test func connectionMode() {
+        #expect(ConnectionModeMessages.parse([0xE7, 0x00, 0x01], type: 0x00, dialect: .v2) == 0x01)
+        #expect(ConnectionModeMessages.set(0x00, type: 0x00, dialect: .v2) == [0xE8, 0x00, 0x00])
+        #expect(ConnectionModeMessages.set(0x01, type: 0x05, dialect: .v2) == [0xE8, 0x05, 0x01, 0x01])
+        #expect(ConnectionModeMessages.parseModes([0xE1, 0x05, 0x03, 0x00, 0x01, 0x02, 0x00], type: 0x05) == [0x00, 0x01, 0x02])
+        #expect(ConnectionModeMessages.set(0x01, type: 0x01, dialect: .v1) == [0xE8, 0x01, 0x00, 0x01])
+        // On v2, DSEE (type 0x01) and connection quality (type 0x00) share the same codes.
+        #expect(ConnectionModeMessages.parse([0xE7, 0x01, 0x01], type: 0x00, dialect: .v2) == nil)
     }
 }

@@ -128,6 +128,14 @@ struct DeviceFeatures: Equatable {
     var noise: Noise?
     var equalizer: Equalizer?
     var multipoint: Multipoint?
+    /// Inquired types of the settings below, where the device has them.
+    var autoPowerOff: UInt8?
+    var pauseWhenTakenOff: UInt8?
+    var dsee: UInt8?
+    var connectionMode: UInt8?
+
+    /// Any of the settings on the Settings screen.
+    var hasSettings: Bool { autoPowerOff != nil || pauseWhenTakenOff != nil || dsee != nil || connectionMode != nil }
 
     init(battery: Battery = Battery(), noise: Noise? = nil, equalizer: Equalizer? = nil, multipoint: Multipoint? = nil) {
         self.battery = battery
@@ -158,6 +166,10 @@ struct DeviceFeatures: Equatable {
             let eqType: UInt8? = t1.contains(0x50) ? 0x00 : t1.contains(0x52) ? 0x02
                 : t1.contains(0x53) ? 0x03 : t1.contains(0x57) ? 0x04 : nil
             equalizer = eqType.map(Equalizer.init)
+            autoPowerOff = t1.contains(0x25) ? 0x05 : t1.contains(0x24) ? 0x04 : nil
+            pauseWhenTakenOff = t1.contains(0xF1) ? 0x01 : nil
+            dsee = t1.contains(0xED) ? 0x0B : t1.contains(0xE2) ? 0x01 : nil
+            connectionMode = t1.contains(0xE7) ? 0x05 : t1.contains(0xE3) ? 0x02 : t1.contains(0xE1) ? 0x00 : nil
             if t2.contains(0x32) || t2.contains(0x33) {
                 multipoint = Multipoint(inquiredType: 0x02, classOfDevice: true, canSwitch: t2.contains(0x31), canConnect: true)
             } else if t2.contains(0x30) {
@@ -179,6 +191,10 @@ struct DeviceFeatures: Equatable {
             if t1.contains(0x38) {
                 multipoint = Multipoint(inquiredType: 0x01, classOfDevice: false, canSwitch: false, canConnect: false)
             }
+            autoPowerOff = t1.contains(0xF4) ? 0x04 : nil
+            pauseWhenTakenOff = t1.contains(0xF3) ? 0x03 : nil
+            dsee = t1.contains(0xE2) ? 0x02 : nil
+            connectionMode = t1.contains(0xE1) ? 0x01 : nil
         }
     }
 
@@ -601,5 +617,143 @@ struct PairedDevice: Identifiable, Equatable {
             i += len
         }
         return (out, i < p.count ? p[i] : nil)
+    }
+}
+
+// MARK: - Settings: auto power off, pause when taken off, DSEE, connection quality
+
+/// Automatic power off. v2 keeps it with the power commands (0x20…0x29), v1 with the system
+/// commands (0xF0…0xFD). Values: a time, "when taken off" or off; the device lists the ones it has.
+enum AutoPowerOffMessages {
+    static let off: UInt8 = 0x11
+    static let whenTakenOff: UInt8 = 0x10
+    /// Display order: off, when taken off, then shortest to longest.
+    static let order: [UInt8] = [0x11, 0x10, 0x00, 0x04, 0x01, 0x02, 0x03]
+
+    static func label(_ code: UInt8) -> String {
+        switch code {
+        case 0x00: "After 5 minutes"
+        case 0x04: "After 15 minutes"
+        case 0x01: "After 30 minutes"
+        case 0x02: "After 1 hour"
+        case 0x03: "After 3 hours"
+        case 0x10: "When taken off"
+        case 0x11: "Off"
+        default: "Option \(code)"
+        }
+    }
+
+    static func getCapability(_ type: UInt8, dialect: Dialect) -> [UInt8] { [dialect == .v1 ? 0xF0 : 0x20, type] }
+    static func get(_ type: UInt8, dialect: Dialect) -> [UInt8] { [dialect == .v1 ? 0xF6 : 0x26, type] }
+
+    /// v2 `21 type count options…`, v1 `F1 type count options…`.
+    static func parseCapability(_ p: [UInt8], type: UInt8, dialect: Dialect) -> [UInt8]? {
+        guard p.count >= 3, p[0] == (dialect == .v1 ? 0xF1 : 0x21), p[1] == type,
+              3 + Int(p[2]) <= p.count else { return nil }
+        let options = Array(p[3..<(3 + Int(p[2]))])
+        return order.filter(options.contains) + options.filter { !order.contains($0) }
+    }
+
+    /// v2 `27/29 type current lastTime`, v1 `F7/F9 type 01 current lastTime`.
+    static func parse(_ p: [UInt8], type: UInt8, dialect: Dialect) -> (current: UInt8, last: UInt8)? {
+        switch dialect {
+        case .v2:
+            guard p.count >= 4, p[0] == 0x27 || p[0] == 0x29, p[1] == type else { return nil }
+            return (p[2], p[3])
+        case .v1:
+            guard p.count >= 5, p[0] == 0xF7 || p[0] == 0xF9, p[1] == type, p[2] == 0x01 else { return nil }
+            return (p[3], p[4])
+        }
+    }
+
+    /// The second value is the last time chosen, which the device keeps while "off" or "when taken
+    /// off" is on. v1 is written with the extended set command, as the WH-1000XM3 requires.
+    static func set(_ code: UInt8, last: UInt8, type: UInt8, dialect: Dialect) -> [UInt8] {
+        let time = code <= 0x04 ? code : last
+        return dialect == .v1 ? [0xFC, type, 0x01, code, time] : [0x28, type, code, time]
+    }
+}
+
+/// Pause playback when the headphones are taken off.
+enum PauseMessages {
+    static func get(_ type: UInt8) -> [UInt8] { [0xF6, type] }
+
+    /// v2 `F7/F9 type value` (0 = on), v1 `F7/F9 type 00 value` (1 = on).
+    static func parse(_ p: [UInt8], type: UInt8, dialect: Dialect) -> Bool? {
+        guard p.count >= 3, p[0] == 0xF7 || p[0] == 0xF9, p[1] == type else { return nil }
+        if dialect == .v2 { return p[2] == 0x00 }
+        return p.count >= 4 ? p[3] == 0x01 : nil
+    }
+
+    /// v1 is written with the extended set command (mos9527).
+    static func set(_ on: Bool, type: UInt8, dialect: Dialect) -> [UInt8] {
+        dialect == .v2 ? [0xF8, type, on ? 0x00 : 0x01] : [0xFC, type, 0x00, on ? 0x01 : 0x00]
+    }
+}
+
+/// DSEE, Sony's upscaling of compressed music: automatic or off.
+enum DSEEMessages {
+    static func getCapability(_ type: UInt8) -> [UInt8] { [0xE0, type] }
+    static func get(_ type: UInt8) -> [UInt8] { [0xE6, type] }
+
+    /// `E1 type kind…`: which DSEE the device has, for its name.
+    static func parseName(_ p: [UInt8], type: UInt8) -> String? {
+        guard p.count >= 3, p[0] == 0xE1, p[1] == type else { return nil }
+        switch p[2] {
+        case 0x00: return "DSEE HX"
+        case 0x02: return "DSEE Extreme"
+        case 0x03: return "DSEE Ultimate"
+        default: return "DSEE"
+        }
+    }
+
+    /// v2 `E7/E9 type value`, v1 `E7/E9 type 00 value`; 1 = automatic.
+    static func parse(_ p: [UInt8], type: UInt8, dialect: Dialect) -> Bool? {
+        guard p.count >= 3, p[0] == 0xE7 || p[0] == 0xE9, p[1] == type else { return nil }
+        if dialect == .v2 { return p[2] == 0x01 }
+        return p.count >= 4 ? p[3] == 0x01 : nil
+    }
+
+    static func set(_ on: Bool, type: UInt8, dialect: Dialect) -> [UInt8] {
+        dialect == .v2 ? [0xE8, type, on ? 0x01 : 0x00] : [0xE8, type, 0x00, on ? 0x01 : 0x00]
+    }
+}
+
+/// Sound quality or a stable connection (and on some devices, low latency).
+enum ConnectionModeMessages {
+    static let soundQuality: UInt8 = 0x00
+    static let stableConnection: UInt8 = 0x01
+
+    static func label(_ mode: UInt8) -> String {
+        switch mode {
+        case 0x00: "Sound quality"
+        case 0x01: "Stable connection"
+        case 0x02: "Low latency"
+        default: "Mode \(mode)"
+        }
+    }
+
+    static func get(_ type: UInt8) -> [UInt8] { [0xE6, type] }
+    static func getCapability(_ type: UInt8) -> [UInt8] { [0xE0, type] }
+
+    /// v2 type 0x05 lists its modes: `E1 05 count modes…`.
+    static func parseModes(_ p: [UInt8], type: UInt8) -> [UInt8]? {
+        guard type == 0x05, p.count >= 3, p[0] == 0xE1, p[1] == type, 3 + Int(p[2]) <= p.count else { return nil }
+        return Array(p[3..<(3 + Int(p[2]))])
+    }
+
+    /// v2 `E7/E9 type mode`, v1 `E7/E9 type 00 mode`.
+    static func parse(_ p: [UInt8], type: UInt8, dialect: Dialect) -> UInt8? {
+        guard p.count >= 3, p[0] == 0xE7 || p[0] == 0xE9, p[1] == type else { return nil }
+        if dialect == .v2 { return p[2] }
+        return p.count >= 4 ? p[3] : nil
+    }
+
+    static func set(_ mode: UInt8, type: UInt8, dialect: Dialect) -> [UInt8] {
+        switch dialect {
+        case .v1: return [0xE8, type, 0x00, mode]
+        // Type 0x05 takes a second value; Sony's app sends 0x01 (mos9527).
+        case .v2: return type == 0x05 ? [0xE8, type, mode, 0x01] : [0xE8, type, mode]
+        }
     }
 }
