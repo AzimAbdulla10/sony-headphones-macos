@@ -52,6 +52,17 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
     var eqPresetName: String? { eqPreset.map { id in eqPresets.first { $0.id == id }?.name ?? EQMessages.name(id) } }
 
+    // Settings screen, each nil until the device reports it.
+    /// Auto power off: the current option, and the ones the device offers.
+    @Published var autoPowerOff: UInt8?
+    @Published var autoPowerOffOptions: [UInt8] = []
+    private var autoPowerOffLast: UInt8 = 0x00
+    @Published var pauseWhenTakenOff: Bool?
+    @Published var dsee: Bool?
+    @Published var dseeName = "DSEE"
+    @Published var connectionMode: UInt8?
+    @Published var connectionModes: [UInt8] = [ConnectionModeMessages.soundQuality, ConnectionModeMessages.stableConnection]
+
     /// The noise modes this device offers, in switch order.
     var noiseModes: [NoiseMode] {
         guard let n = features.noise else { return [] }
@@ -400,6 +411,35 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         if let n = features.noise { send(NoiseMessages.get(n.inquiredType)) }
         if let eq = features.equalizer { send(EQMessages.get(eq.inquiredType)) }
         if let mp = features.multipoint { send(PairedDevice.getList(mp.inquiredType), type: MDR.typeData2) }
+        if let t = features.autoPowerOff { send(AutoPowerOffMessages.get(t, dialect: dialect)) }
+        if let t = features.pauseWhenTakenOff { send(PauseMessages.get(t)) }
+        if let t = features.dsee { send(DSEEMessages.get(t)) }
+        if let t = features.connectionMode { send(ConnectionModeMessages.get(t)) }
+    }
+
+    func setAutoPowerOff(_ code: UInt8) {
+        guard let dialect, let t = features.autoPowerOff else { return }
+        autoPowerOff = code
+        if code <= 0x04 { autoPowerOffLast = code }
+        send(AutoPowerOffMessages.set(code, last: autoPowerOffLast, type: t, dialect: dialect))
+    }
+
+    func setPauseWhenTakenOff(_ on: Bool) {
+        guard let dialect, let t = features.pauseWhenTakenOff else { return }
+        pauseWhenTakenOff = on
+        send(PauseMessages.set(on, type: t, dialect: dialect))
+    }
+
+    func setDSEE(_ on: Bool) {
+        guard let dialect, let t = features.dsee else { return }
+        dsee = on
+        send(DSEEMessages.set(on, type: t, dialect: dialect))
+    }
+
+    func setConnectionMode(_ mode: UInt8) {
+        guard let dialect, let t = features.connectionMode else { return }
+        connectionMode = mode
+        send(ConnectionModeMessages.set(mode, type: t, dialect: dialect))
     }
 
     func applyNoise() {
@@ -517,6 +557,14 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         eqClearBass = nil
         devices = []
         playbackAddress = nil
+        autoPowerOff = nil
+        autoPowerOffOptions = []
+        autoPowerOffLast = 0x00
+        pauseWhenTakenOff = nil
+        dsee = nil
+        dseeName = "DSEE"
+        connectionMode = nil
+        connectionModes = [ConnectionModeMessages.soundQuality, ConnectionModeMessages.stableConnection]
         rx = []
         seq = 0
         askProtocol(attempt: 1)
@@ -574,6 +622,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             send(EQMessages.getCapability(eq.inquiredType))
             send(EQMessages.getBandInfo(dialect: dialect))
         }
+        if let t = features.autoPowerOff { send(AutoPowerOffMessages.getCapability(t, dialect: dialect)) }
+        if let t = features.dsee { send(DSEEMessages.getCapability(t)) }
+        if features.connectionMode == 0x05 { send(ConnectionModeMessages.getCapability(0x05)) }
         refresh()
     }
 
@@ -587,6 +638,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
                                 n.hasAmbient ? " ambient" : "", n.hasLevel ? " level" : ""))
         }
         if let eq = f.equalizer { parts.append(String(format: "EQ 0x%02X", eq.inquiredType)) }
+        if let t = f.autoPowerOff { parts.append(String(format: "auto off 0x%02X", t)) }
+        if let t = f.pauseWhenTakenOff { parts.append(String(format: "pause 0x%02X", t)) }
+        if let t = f.dsee { parts.append(String(format: "DSEE 0x%02X", t)) }
+        if let t = f.connectionMode { parts.append(String(format: "connection 0x%02X", t)) }
         if let mp = f.multipoint { parts.append(String(format: "multipoint 0x%02X%@", mp.inquiredType, mp.canSwitch ? " switch" : "")) }
         return parts.isEmpty ? "none" : parts.joined(separator: ", ")
     }
@@ -669,6 +724,21 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         } else if let info = EQMessages.parseBandInfo(p), !info.entries.isEmpty {
             bandInfo = info
             updateBands()
+        } else if let t = features.autoPowerOff, let value = AutoPowerOffMessages.parse(p, type: t, dialect: dialect) {
+            autoPowerOff = value.current
+            if value.last <= 0x04 { autoPowerOffLast = value.last }
+        } else if let t = features.autoPowerOff, let options = AutoPowerOffMessages.parseCapability(p, type: t, dialect: dialect) {
+            autoPowerOffOptions = options
+        } else if let t = features.pauseWhenTakenOff, let on = PauseMessages.parse(p, type: t, dialect: dialect) {
+            pauseWhenTakenOff = on
+        } else if let t = features.dsee, let on = DSEEMessages.parse(p, type: t, dialect: dialect) {
+            dsee = on
+        } else if let t = features.dsee, let name = DSEEMessages.parseName(p, type: t) {
+            dseeName = name
+        } else if let t = features.connectionMode, let mode = ConnectionModeMessages.parse(p, type: t, dialect: dialect) {
+            connectionMode = mode
+        } else if let t = features.connectionMode, let modes = ConnectionModeMessages.parseModes(p, type: t), !modes.isEmpty {
+            connectionModes = modes
         }
     }
 
