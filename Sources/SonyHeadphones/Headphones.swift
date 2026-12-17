@@ -56,7 +56,6 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Auto power off: the current option, and the ones the device offers.
     @Published var autoPowerOff: UInt8?
     @Published var autoPowerOffOptions: [UInt8] = []
-    private var autoPowerOffLast: UInt8 = 0x00
     @Published var pauseWhenTakenOff: Bool?
     @Published var dsee: Bool?
     @Published var dseeName = "DSEE"
@@ -420,8 +419,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     func setAutoPowerOff(_ code: UInt8) {
         guard let dialect, let t = features.autoPowerOff else { return }
         autoPowerOff = code
-        if code <= 0x04 { autoPowerOffLast = code }
-        send(AutoPowerOffMessages.set(code, last: autoPowerOffLast, type: t, dialect: dialect))
+        send(AutoPowerOffMessages.set(code, type: t, dialect: dialect))
     }
 
     func setPauseWhenTakenOff(_ on: Bool) {
@@ -559,7 +557,6 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         playbackAddress = nil
         autoPowerOff = nil
         autoPowerOffOptions = []
-        autoPowerOffLast = 0x00
         pauseWhenTakenOff = nil
         dsee = nil
         dseeName = "DSEE"
@@ -726,7 +723,6 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             updateBands()
         } else if let t = features.autoPowerOff, let value = AutoPowerOffMessages.parse(p, type: t, dialect: dialect) {
             autoPowerOff = value.current
-            if value.last <= 0x04 { autoPowerOffLast = value.last }
         } else if let t = features.autoPowerOff, let options = AutoPowerOffMessages.parseCapability(p, type: t, dialect: dialect) {
             autoPowerOffOptions = options
         } else if let t = features.pauseWhenTakenOff, let on = PauseMessages.parse(p, type: t, dialect: dialect) {

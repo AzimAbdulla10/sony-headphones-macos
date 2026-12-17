@@ -295,11 +295,12 @@ struct SettingsTests {
         #expect(AutoPowerOffMessages.parseCapability([0x21, 0x04, 0x05, 0x00, 0x01, 0x02, 0x03, 0x11], type: 0x04, dialect: .v2)
             == [0x11, 0x00, 0x01, 0x02, 0x03])
         #expect(AutoPowerOffMessages.parse([0x29, 0x04, 0x02, 0x02], type: 0x04, dialect: .v2)! == (0x02, 0x02))
-        // Gadgetbridge's values: 1 hour = 02 02, off = 11 00 (keeping the last time).
-        #expect(AutoPowerOffMessages.set(0x02, last: 0x00, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x02, 0x02])
-        #expect(AutoPowerOffMessages.set(0x11, last: 0x00, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x11, 0x00])
-        #expect(AutoPowerOffMessages.set(0x10, last: 0x01, type: 0x05, dialect: .v2) == [0x28, 0x05, 0x10, 0x01])
-        #expect(AutoPowerOffMessages.set(0x00, last: 0x00, type: 0x04, dialect: .v1) == [0xFC, 0x04, 0x01, 0x00, 0x00])
+        // Gadgetbridge's values: 1 hour = 02 02, off = 11 00, when taken off = 10 00.
+        #expect(AutoPowerOffMessages.set(0x02, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x02, 0x02])
+        #expect(AutoPowerOffMessages.set(0x11, type: 0x04, dialect: .v2) == [0x28, 0x04, 0x11, 0x00])
+        #expect(AutoPowerOffMessages.set(0x10, type: 0x05, dialect: .v2) == [0x28, 0x05, 0x10, 0x00])
+        // v1 as a working WH-1000XM4 client sends it.
+        #expect(AutoPowerOffMessages.set(0x10, type: 0x04, dialect: .v1) == [0xF8, 0x04, 0x01, 0x10, 0x00])
         #expect(AutoPowerOffMessages.parse([0xF7, 0x04, 0x01, 0x01, 0x01], type: 0x04, dialect: .v1)! == (0x01, 0x01))
         // Battery replies on the same device are not mistaken for it.
         #expect(AutoPowerOffMessages.parse([0x23, 0x00, 0x50, 0x00], type: 0x04, dialect: .v2) == nil)
@@ -319,7 +320,7 @@ struct SettingsTests {
         #expect(PauseMessages.parse([0xF9, 0x01, 0x00], type: 0x01, dialect: .v2) == true)
         #expect(PauseMessages.set(false, type: 0x01, dialect: .v2) == [0xF8, 0x01, 0x01])
         #expect(PauseMessages.parse([0xF7, 0x03, 0x00, 0x01], type: 0x03, dialect: .v1) == true)
-        #expect(PauseMessages.set(true, type: 0x03, dialect: .v1) == [0xFC, 0x03, 0x00, 0x01])
+        #expect(PauseMessages.set(true, type: 0x03, dialect: .v1) == [0xF8, 0x03, 0x00, 0x01])
     }
 
     @Test func dsee() {

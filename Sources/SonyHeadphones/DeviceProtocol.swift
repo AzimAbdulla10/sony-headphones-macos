@@ -666,11 +666,12 @@ enum AutoPowerOffMessages {
         }
     }
 
-    /// The second value is the last time chosen, which the device keeps while "off" or "when taken
-    /// off" is on. v1 is written with the extended set command, as the WH-1000XM3 requires.
-    static func set(_ code: UInt8, last: UInt8, type: UInt8, dialect: Dialect) -> [UInt8] {
-        let time = code <= 0x04 ? code : last
-        return dialect == .v1 ? [0xFC, type, 0x01, code, time] : [0x28, type, code, time]
+    /// A time is sent twice; "off" and "when taken off" with 0x00 after them (as Gadgetbridge and a
+    /// working WH-1000XM4 client do). Note: that client found the WH-1000XM4 (firmware 2.7.1)
+    /// ignores the timed options.
+    static func set(_ code: UInt8, type: UInt8, dialect: Dialect) -> [UInt8] {
+        let second: UInt8 = code <= 0x04 ? code : 0x00
+        return dialect == .v1 ? [0xF8, type, 0x01, code, second] : [0x28, type, code, second]
     }
 }
 
@@ -685,9 +686,8 @@ enum PauseMessages {
         return p.count >= 4 ? p[3] == 0x01 : nil
     }
 
-    /// v1 is written with the extended set command (mos9527).
     static func set(_ on: Bool, type: UInt8, dialect: Dialect) -> [UInt8] {
-        dialect == .v2 ? [0xF8, type, on ? 0x00 : 0x01] : [0xFC, type, 0x00, on ? 0x01 : 0x00]
+        dialect == .v2 ? [0xF8, type, on ? 0x00 : 0x01] : [0xF8, type, 0x00, on ? 0x01 : 0x00]
     }
 }
 
