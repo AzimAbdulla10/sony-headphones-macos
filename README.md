@@ -130,6 +130,9 @@ on **Sony Headphone Control**, then quit and reopen the app.
 **The panel says "Couldn't connect."** Click **Try Again**. If it keeps failing, turn the
 headphones off and on, then try again.
 
+**Auto power off on the WH-1000XM4.** Another app's tests found that the WH-1000XM4 (firmware
+2.7.1) ignores the timed options; **Off** and **When taken off** work.
+
 **A setting doesn't change.** Choose **⋮ → Show protocol log** to see the messages the app sends
 and receives. Please include it when you report a problem; it can contain the names of your
 devices, so check it first.
