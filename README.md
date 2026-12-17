@@ -31,7 +31,8 @@ supports, and shows only the controls your model has.
   ring for Ambient Sound, nothing for Off.
 - **Ambient Sound level.** Set how much outside sound comes through, and turn Focus on Voice on or
   off, where your model has them.
-- **Equalizer.** Pick from your model's presets and see the curve and Clear Bass level.
+- **Equalizer.** Pick from your model's presets, or drag the bands and Clear Bass to make your
+  own curve.
 - **Settings.** Auto power off, pause when taken off, DSEE and sound quality or stable
   connection, where your model has them.
 - **Multipoint.** See which devices the headphones are connected to, choose which one plays, and
