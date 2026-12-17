@@ -1,0 +1,32 @@
+name: Something doesn't work
+description: A control does nothing, shows the wrong value, or the app won't connect.
+labels: [bug]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Headphone model
+      description: As shown in the panel, e.g. WH-1000XM4 or LinkBuds S.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and macOS version
+      description: The app's version is in Finder → Applications → Sony Headphone Control → Get Info.
+      placeholder: App 1.3.1, macOS 15.2, Apple silicon
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Protocol log
+      description: In the panel choose ⋮ → Show protocol log, reproduce the problem, then copy the log here. It can contain the names of your devices; remove anything you'd rather not share.
+      render: text
