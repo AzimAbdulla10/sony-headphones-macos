@@ -117,9 +117,15 @@ struct MainScreen: View {
         VStack(spacing: 0) {
             if phones.connected {
                 Hero(phones: phones)
-                ModeSwitch(phones: phones).padding(.top, 14)
-                ModeName(mode: phones.noiseMode).padding(.top, 8)
-                QuickRows(phones: phones).padding(.top, 14)
+                // Only what this device has: no switch without noise control, no rows without
+                // anything to open.
+                if !phones.noiseModes.isEmpty {
+                    ModeSwitch(phones: phones).padding(.top, 14)
+                    ModeName(mode: phones.noiseMode, modes: phones.noiseModes).padding(.top, 8)
+                }
+                if QuickRows.hasRows(phones) {
+                    QuickRows(phones: phones).padding(.top, 14)
+                }
             } else {
                 OfflineRow(phones: phones)
             }
@@ -218,18 +224,24 @@ struct Hero: View {
                     .frame(width: 210, height: 148).offset(y: -2)
                 EllipticalGradient(colors: [Color.black.opacity(0.6), Color.black.opacity(0)])
                     .frame(width: 92, height: 14).offset(y: 55)
-                ProductImage(cutout: true).frame(width: 84, height: 112)
+                ProductImage(picture: phones.pictureID, form: phones.model?.form ?? .headphones)
+                    .frame(width: 190, height: 112)
             }
             .frame(height: 116)
             VStack(spacing: 4) {
-                Text("WH-CH720N").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
-                if let b = phones.battery {
-                    HStack(spacing: 6) {
-                        BatteryGlyph(level: b, color: Theme.secondary).frame(width: 22, height: 11)
-                        Text("\(b)%").font(.system(size: 13))
-                        if phones.charging { Image(systemName: "bolt.fill").font(.caption) }
+                Text(phones.deviceName).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                if let buds = phones.earbuds {
+                    // Earbuds: left, right and case, each where it reports.
+                    HStack(spacing: 14) {
+                        BatteryItem(label: "L", reading: buds.left)
+                        BatteryItem(label: "R", reading: buds.right)
+                        if phones.features.battery.cradle != nil { BatteryItem(label: "Case", reading: buds.cradle) }
                     }
                     .foregroundStyle(Theme.secondary)
+                } else if let b = phones.battery {
+                    BatteryItem(label: nil, reading: BatteryReading(level: b, charging: phones.charging))
+                        .foregroundStyle(Theme.secondary)
                 }
             }
             .padding(.top, 8)
@@ -237,6 +249,27 @@ struct Hero: View {
         .padding(.top, 16)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 8) }
+    }
+}
+
+/// One battery: an optional label (L, R, Case), the gauge and the percentage, or a dash when
+/// that part isn't reporting (an earbud out of reach, a closed case).
+struct BatteryItem: View {
+    let label: String?
+    let reading: BatteryReading?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let label { Text(label).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.faint) }
+            if let r = reading {
+                BatteryGlyph(level: r.level, color: Theme.secondary).frame(width: 22, height: 11)
+                Text("\(r.level)%").font(.system(size: 13))
+                if r.charging { Image(systemName: "bolt.fill").font(.caption) }
+            } else {
+                Text("–").font(.system(size: 13))
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -248,12 +281,12 @@ struct OfflineRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ProductImage(cutout: true)
-                .frame(width: 39, height: 52)
+            ProductImage(picture: phones.pictureID, form: phones.model?.form ?? .headphones)
+                .frame(width: 56, height: 52)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             VStack(alignment: .leading, spacing: 2) {
-                Text("WH-CH720N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                    .fixedSize()
+                Text(phones.deviceName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1)
                 Text(title).font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -296,28 +329,23 @@ struct OfflineRow: View {
     }
 }
 
-/// The product photo: inside the app when built with scripts/build-app.sh, or straight
-/// from the repo's Resources folder under `swift run`. Falls back to the built-in drawing.
+/// The product picture from Sony's image server (downloaded the first time a model connects,
+/// then cached), or a drawing of the type of device until then or if it can't be fetched.
 struct ProductImage: View {
-    /// The headphones alone, with the photo's gray background removed.
-    var cutout = false
+    /// Picture id on Sony's image server, from the model catalog.
+    let picture: String?
+    let form: ModelCatalog.FormFactor
+    @ObservedObject private var pictures = ProductPictures.shared
 
-    private static let photo = load("headphones")
-    private static let cutoutPhoto = load("headphones-cutout")
-
-    private static func load(_ name: String) -> NSImage? {
-        if let url = Bundle.main.url(forResource: name, withExtension: "png") {
-            return NSImage(contentsOf: url)
-        }
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Resources/\(name).png").standardized
-        return NSImage(contentsOf: repo)
+    init(picture: String?, form: ModelCatalog.FormFactor) {
+        self.picture = picture
+        self.form = form
     }
 
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        if let photo = cutout ? Self.cutoutPhoto : Self.photo {
+        if let id = picture, let photo = pictures.picture(id) {
             GeometryReader { g in
                 let image = Self.scaled(photo, toFit: g.size, scale: displayScale)
                 // Centred, but on whole pixels: half a pixel off and it gets smeared.
@@ -325,8 +353,11 @@ struct ProductImage: View {
                     .offset(x: snap((g.size.width - image.size.width) / 2),
                             y: snap((g.size.height - image.size.height) / 2))
             }
+        } else if form == .headphones {
+            HeadphonesArt().aspectRatio(0.75, contentMode: .fit)
         } else {
-            HeadphonesArt()
+            Image(systemName: "earbuds").resizable().aspectRatio(contentMode: .fit)
+                .foregroundStyle(Theme.ring).frame(maxWidth: 76, maxHeight: 64)
         }
     }
 
@@ -411,11 +442,12 @@ struct ModeSwitch: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        let index = CGFloat(NoiseMode.allCases.firstIndex(of: phones.noiseMode) ?? 0)
+        let modes = phones.noiseModes
+        let index = CGFloat(modes.firstIndex(of: phones.noiseMode) ?? 0)
         ZStack(alignment: .leading) {
             Capsule().fill(Theme.accent).frame(width: 64, height: 42).offset(x: index * 64)
             HStack(spacing: 0) {
-                ForEach(NoiseMode.allCases) { mode in
+                ForEach(modes) { mode in
                     Button {
                         phones.noiseMode = mode
                         phones.applyNoise()
@@ -440,10 +472,11 @@ struct ModeSwitch: View {
 /// The chosen mode's name under the switch, cross-fading when it changes.
 struct ModeName: View {
     let mode: NoiseMode
+    let modes: [NoiseMode]
 
     var body: some View {
         ZStack {
-            ForEach(NoiseMode.allCases) { m in
+            ForEach(modes) { m in
                 // The old name fades out before the new one fades in, so the two never overlap.
                 Text(m.sonyName).opacity(m == mode ? 1 : 0).accessibilityHidden(m != mode)
                     .animation(m == mode ? .easeOut(duration: 0.15).delay(0.1) : .easeIn(duration: 0.1), value: mode)
@@ -454,37 +487,56 @@ struct ModeName: View {
     }
 }
 
-/// One group of rows that open the detail screens. The Ambient row only shows in Ambient mode.
+/// One group of rows that open the detail screens, for the features the device has. The
+/// Ambient row only shows in Ambient mode.
 struct QuickRows: View {
     @ObservedObject var phones: Headphones
+
+    /// The ambient screen has something to set: a level or Focus on Voice.
+    static func hasAmbientSettings(_ phones: Headphones) -> Bool {
+        guard let n = phones.features.noise, n.hasAmbient else { return false }
+        return n.hasLevel || phones.hasFocusVoice
+    }
+
+    static func hasRows(_ phones: Headphones) -> Bool {
+        hasAmbientSettings(phones) || phones.features.equalizer != nil || phones.features.multipoint != nil
+    }
 
     var body: some View {
         let playing = phones.devices.first { $0.address == phones.playbackAddress }
         let connectedCount = phones.devices.filter(\.connected).count
+        let hasEQ = phones.features.equalizer != nil
+        let hasDevices = phones.features.multipoint != nil
         VStack(spacing: 0) {
             // Always there, folded shut outside Ambient mode, so it can fold open and shut
             // smoothly with the rows below sliding into its place.
-            let ambient = phones.noiseMode == .ambient
+            let ambient = phones.noiseMode == .ambient && Self.hasAmbientSettings(phones)
             VStack(spacing: 0) {
-                PanelRow(title: "Ambient level", value: "\(Int(phones.ambientLevel))",
+                PanelRow(title: phones.features.noise?.hasLevel == true ? "Ambient level" : "Ambient Sound",
+                         value: phones.features.noise?.hasLevel == true ? "\(Int(phones.ambientLevel))"
+                             : (phones.focusVoice ? "Focus on Voice" : ""),
                          action: { phones.page = .ambient }) {
                     Glyph(kind: .ambient, color: Theme.text)
                 }
-                RowDivider()
+                if hasEQ || hasDevices { RowDivider() }
             }
             .frame(height: ambient ? nil : 0, alignment: .top)
             .clipped()
             .opacity(ambient ? 1 : 0)
             .allowsHitTesting(ambient)
             .accessibilityHidden(!ambient)
-            PanelRow(title: "Equalizer", value: phones.eq.name, action: { phones.page = .equalizer }) {
-                Glyph(kind: .eqSliders, color: Theme.text)
+            if hasEQ {
+                PanelRow(title: "Equalizer", value: phones.eqPresetName ?? "", action: { phones.page = .equalizer }) {
+                    Glyph(kind: .eqSliders, color: Theme.text)
+                }
+                if hasDevices { RowDivider() }
             }
-            RowDivider()
-            PanelRow(title: playing == nil ? "Devices" : "Playing on",
-                     value: playing?.name ?? (connectedCount > 0 ? "\(connectedCount) connected" : ""),
-                     action: { phones.page = .devices }) {
-                Image(systemName: "speaker.wave.2.fill").font(.system(size: 12))
+            if hasDevices {
+                PanelRow(title: playing == nil ? "Devices" : "Playing on",
+                         value: playing?.name ?? (connectedCount > 0 ? "\(connectedCount) connected" : ""),
+                         action: { phones.page = .devices }) {
+                    Image(systemName: "speaker.wave.2.fill").font(.system(size: 12))
+                }
             }
         }
         .background(Theme.raised)
@@ -534,23 +586,29 @@ struct AmbientScreen: View {
         let ambient = phones.noiseMode == .ambient
         VStack(spacing: 0) {
             ScreenHeader(title: "Ambient Sound") { phones.page = .main }
+            let hasLevel = phones.features.noise?.hasLevel == true
+            let range = Double(phones.ambientLevels.lowerBound)...Double(phones.ambientLevels.upperBound)
             RowGroup {
-                HStack(spacing: 10) {
-                    Glyph(kind: .ambient, color: Theme.text).frame(width: 18, height: 18)
-                    Text("Level").font(.system(size: 13.5))
-                    // Rounded by hand rather than with step:, which would draw 20 tick marks.
-                    Slider(value: Binding(get: { phones.ambientLevel }, set: { value in
-                        let level = value.rounded()
-                        guard level != phones.ambientLevel else { return }
-                        phones.ambientLevel = level
-                        phones.applyNoiseSoon()
-                    }), in: 1...20)
-                    .controlSize(.small)
-                    Text("\(Int(phones.ambientLevel))").font(.system(size: 12.5).monospacedDigit())
-                        .foregroundStyle(Theme.secondary).frame(width: 20, alignment: .trailing)
+                if hasLevel {
+                    HStack(spacing: 10) {
+                        Glyph(kind: .ambient, color: Theme.text).frame(width: 18, height: 18)
+                        Text("Level").font(.system(size: 13.5))
+                        // Rounded by hand rather than with step:, which would draw a tick mark per step.
+                        Slider(value: Binding(get: { min(max(phones.ambientLevel, range.lowerBound), range.upperBound) },
+                                              set: { value in
+                            let level = value.rounded()
+                            guard level != phones.ambientLevel else { return }
+                            phones.ambientLevel = level
+                            phones.applyNoiseSoon()
+                        }), in: range)
+                        .controlSize(.small)
+                        Text("\(Int(phones.ambientLevel))").font(.system(size: 12.5).monospacedDigit())
+                            .foregroundStyle(Theme.secondary).frame(width: 20, alignment: .trailing)
+                    }
+                    .padding(.horizontal, 12).frame(height: 44)
+                    if phones.hasFocusVoice { RowDivider() }
                 }
-                .padding(.horizontal, 12).frame(height: 44)
-                RowDivider()
+                if phones.hasFocusVoice {
                 HStack(spacing: 10) {
                     Image(systemName: "person.wave.2").font(.system(size: 13)).frame(width: 18, height: 18)
                     Text("Focus on Voice").font(.system(size: 13.5))
@@ -560,6 +618,7 @@ struct AmbientScreen: View {
                         .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                 }
                 .padding(.horizontal, 12).frame(height: 40)
+                }
             }
             .foregroundStyle(Theme.text)
             .disabled(!ambient)
@@ -625,9 +684,11 @@ struct DevicesCard: View {
                                     .foregroundStyle(Theme.faint).frame(width: 18)
                                 Text(device.name).font(.system(size: 13.5)).foregroundStyle(Theme.secondary).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Button("Connect") { phones.setConnected(device, true) }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
+                                if phones.features.multipoint?.canConnect == true {
+                                    Button("Connect") { phones.setConnected(device, true) }
+                                        .buttonStyle(.plain)
+                                        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
+                                }
                             }
                             .padding(.horizontal, 12).frame(height: 40)
                         }
@@ -652,8 +713,13 @@ struct DevicesCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
+        .disabled(phones.features.multipoint?.canSwitch != true)
         .help(playing ? "Playing audio" : "Play audio from this device")
-        .contextMenu { Button("Disconnect") { phones.setConnected(device, false) } }
+        .contextMenu {
+            if phones.features.multipoint?.canConnect == true {
+                Button("Disconnect") { phones.setConnected(device, false) }
+            }
+        }
     }
 }
 

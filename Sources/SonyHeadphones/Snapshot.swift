@@ -11,7 +11,7 @@ enum Snapshot {
         if args.contains("--demo-popup") {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
-            ConnectPopup.shared.show(battery: 72, charging: false)
+            ConnectPopup.shared.show(name: "WH-CH720N", picture: nil, battery: 72, charging: false)
             let end = Date().addingTimeInterval(8)
             while Date() < end {
                 if let event = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05),
@@ -19,9 +19,57 @@ enum Snapshot {
             }
             exit(0)
         }
+        // `--icon out.png` renders the app icon (1024 px) from the built-in drawing.
+        if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+            let icon = ZStack {
+                // macOS icon grid: an 824 pt rounded square centred on a 1024 pt canvas.
+                RoundedRectangle(cornerRadius: 185, style: .continuous)
+                    // The panel's accent, so the dark headphones stand out as they do in the panel.
+                    .fill(LinearGradient(colors: [Color(.sRGB, red: 0.80, green: 0.84, blue: 1.0),
+                                                  Color(.sRGB, red: 0.52, green: 0.58, blue: 0.93)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 824, height: 824)
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+                EllipticalGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0)])
+                    .frame(width: 700, height: 560).offset(y: -30)
+                EllipticalGradient(colors: [Color.black.opacity(0.35), Color.black.opacity(0)])
+                    .frame(width: 420, height: 70).offset(y: 250)
+                HeadphonesArt().frame(width: 560, height: 600).offset(y: 10)
+            }
+            .frame(width: 1024, height: 1024)
+            let renderer = ImageRenderer(content: icon)
+            renderer.scale = 1
+            if let cg = renderer.cgImage, let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: args[i + 1]))
+                print("wrote \(args[i + 1])")
+            }
+            exit(0)
+        }
         guard let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count else { return }
 
         let phones = Headphones(autoConnect: false)
+        // A WH-CH720N's features, or `model=<name>` (e.g. model=WF-C700N) for another device's.
+        let name = args.first { $0.hasPrefix("model=") }.map { String($0.dropFirst(6)) } ?? "WH-CH720N"
+        phones.deviceName = name
+        phones.model = ModelCatalog.model(named: name)
+        let buds = phones.model?.form == .earbuds
+        phones.features = .fallback(dialect: .v2, earbuds: buds, table2: true)
+        // Feature variations: noise=none|ambient|nc, noeq, nomulti.
+        if args.contains("noise=none") { phones.features.noise = nil }
+        if args.contains("noise=ambient") {
+            phones.features.noise = .init(inquiredType: 0x22, hasCancelling: false, hasAmbient: true, hasLevel: true)
+        }
+        if args.contains("noise=nc") {
+            phones.features.noise = .init(inquiredType: 0x01, hasCancelling: true, hasAmbient: false, hasLevel: false)
+            phones.noiseMode = .cancel
+        }
+        if args.contains("noeq") { phones.features.equalizer = nil }
+        if args.contains("nomulti") { phones.features.multipoint = nil }
+        if buds {
+            phones.earbuds = .init(left: BatteryReading(level: 80, charging: false),
+                                   right: BatteryReading(level: 75, charging: false),
+                                   cradle: BatteryReading(level: 60, charging: true))
+        }
         phones.link = .connected
         // `link=failed` etc. renders a not-connected state
         let states: [String: Headphones.Link] = ["connecting": .connecting, "notConnected": .notConnected,
@@ -32,12 +80,13 @@ enum Snapshot {
         phones.battery = 72
         phones.noiseMode = .ambient
         phones.ambientLevel = 14
-        phones.eq = .custom1
-        phones.eqBands = [3, 1, -2, 2, 5, 4]
+        phones.eqPreset = 0xA1
+        phones.eqBands = [3, 1, -2, 2, 5]
+        phones.eqClearBass = 4
         if args.contains("eq") { phones.page = .equalizer }
         if args.contains("ambient") { phones.page = .ambient }
         if args.contains("devices") { phones.page = .devices }
-        if args.contains("nc") { phones.noiseMode = .cancel }
+        if args.contains("nc") || phones.features.noise?.hasAmbient == false { phones.noiseMode = .cancel }
         phones.devices = [
             PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "iPhone", slot: 2),
             PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "MacBook Air", slot: 1),

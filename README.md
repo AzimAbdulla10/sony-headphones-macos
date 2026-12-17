@@ -1,7 +1,8 @@
 # Sony Headphones for macOS
 
-Control your Sony WH-CH720N headphones from the Mac menu bar: battery, noise control, equalizer
-presets and multipoint, without picking up your phone.
+Control your Sony headphones and earbuds from the Mac menu bar: battery, noise control, equalizer
+presets and multipoint, without picking up your phone. Works with the models Sony's own app
+supports, and shows only the controls your model has.
 
 <p align="center">
   <img src="docs/screenshot.png" width="900" alt="The panel: the main screen with battery and noise control, the Equalizer screen and the Devices screen">
@@ -13,13 +14,13 @@ presets and multipoint, without picking up your phone.
 ## Features
 
 - **Battery at a glance.** A thin bar under the menu bar icon shows the charge, and turns orange at
-  20% or less. Hover over the icon to see the percentage.
-- **Noise control.** Switch between Noise Canceling, Ambient Sound and Off. The menu bar icon shows
-  which one is on: a dot for Noise Canceling, a dashed ring for Ambient Sound, nothing for Off.
-- **Ambient Sound level.** Set how much outside sound comes through (1 to 20), and turn Focus on
-  Voice on or off.
-- **Equalizer.** Pick from Sony's presets (Bright, Excited, Mellow, Relaxed, Vocal, Treble Boost,
-  Bass Boost, Speech, and your two Custom presets) and see the curve and Clear Bass level.
+  20% or less. Hover over the icon to see the percentage. Earbuds show each bud and the case.
+- **Noise control.** Switch between Noise Canceling, Ambient Sound and Off, or whichever of these
+  your model has. The menu bar icon shows which one is on: a dot for Noise Canceling, a dashed
+  ring for Ambient Sound, nothing for Off.
+- **Ambient Sound level.** Set how much outside sound comes through, and turn Focus on Voice on or
+  off, where your model has them.
+- **Equalizer.** Pick from your model's presets and see the curve and Clear Bass level.
 - **Multipoint.** See which devices the headphones are connected to, choose which one plays, and
   connect another paired device. Right-click a connected device to disconnect it.
 - **Connects by itself.** Whenever the headphones connect to your Mac, including after sleep or a
@@ -33,9 +34,27 @@ presets and multipoint, without picking up your phone.
 ## Requirements
 
 - A Mac with Apple silicon or an Intel processor, running **macOS 13 Ventura** or later
-- **Sony WH-CH720N** headphones, paired with the Mac in System Settings → Bluetooth
+- Sony headphones or earbuds that Sony | Sound Connect supports (see below), paired with the Mac in
+  System Settings → Bluetooth
 
-Other Sony models aren't supported yet. The app only looks for the WH-CH720N.
+## Supported models
+
+The app asks your headphones which features they have and builds the panel from the answer, so it
+isn't limited to a fixed list. It recognises these models by name and has their pictures:
+
+- **Over-ear and on-ear:** WH-1000XM2, WH-1000XM3, WH-1000XM4, WH-1000XM4C, WH-1000XM5,
+  WH-1000XM6, 1000X THE COLLEXION, WH-CH520, WH-CH530/CH535, WH-CH700N, WH-CH720N,
+  WH-CH730N/CH735N, WH-H800, WH-H810, WH-H900N, WH-H910N, WH-XB700, WH-XB900N, WH-XB910N,
+  MDR-XB950B1, MDR-XB950N1, ULT WEAR, INZONE H9 II
+- **Earbuds:** WF-1000X, WF-1000XM3, WF-1000XM4, WF-1000XM5, WF-1000XM6, WF-C500, WF-C510,
+  WF-C700N, WF-C710N, WF-H800, WF-SP700N, WF-SP800N, WF-SP900, LinkBuds, LinkBuds S, LinkBuds UC,
+  LinkBuds Fit, LinkBuds Open, LinkBuds Clip, INZONE Buds
+- **Neckband:** WI-1000X, WI-1000XM2, WI-C100, WI-C600N, WI-H700, WI-SP600N
+
+It has been tested on the WH-CH720N. The other models follow Sony's protocol as documented by
+open-source projects that support them (see Credits). If something on your model doesn't work,
+please [open an issue](https://github.com/AzimAbdulla10/sony-headphones-macos/issues) with the
+protocol log (⋮ → **Show protocol log**). Speakers aren't supported.
 
 ## Install
 
@@ -67,10 +86,15 @@ Security again. Your Bluetooth permission and settings carry over.
 ### Uninstall
 
 If you turned on **Open at Login**, turn it off first. Then choose **⋮ → Quit** and move
-**SonyHeadphones.app** from Applications to the Trash. To also remove its settings:
+**SonyHeadphones.app** from Applications to the Trash. To also remove its settings and saved
+pictures:
 
 ```bash
 defaults delete io.github.azimabdulla10.sony-headphones
+```
+
+```bash
+rm -rf ~/Library/Caches/io.github.azimabdulla10.sony-headphones
 ```
 
 ## Using the app
@@ -110,9 +134,11 @@ devices, so check it first.
 
 ## Privacy
 
-The app makes no network connections: it only talks to your headphones over Bluetooth, and
-nothing leaves your Mac. Its log goes to the macOS system log with device names and addresses
-hidden.
+The app talks to your headphones over Bluetooth. Its one network request is for your model's
+picture: the first time a model and colour connects, it downloads that picture from Sony's image
+server (the same one Sony's app uses) and keeps it in `~/Library/Caches`. The request reveals
+your IP address and which picture is wanted; nothing else about you or your devices is sent.
+The app's log goes to the macOS system log with device names and addresses hidden.
 
 ## Building from source
 
@@ -144,5 +170,15 @@ swift run SonyHeadphones --demo-popup                    # show the connection n
 
 ## Legal
 
-Sony and WH-CH720N are trademarks of Sony Group Corporation. This project is not affiliated with
-or endorsed by Sony. The headphone product photos in `Resources/` are Sony's.
+Sony and the product names above are trademarks of Sony Group Corporation. This project is not
+affiliated with or endorsed by Sony. Product pictures are Sony's: the app downloads them from
+Sony's image server when needed, and they are not part of this repository.
+
+## Credits
+
+- The protocol details come from the documentation and tests of
+  [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) and
+  [mos9527/SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient). No code from them
+  is used.
+- The table of model pictures comes from [acouplet](https://github.com/baglayan/acouplet) (MIT);
+  its licence notice is in `Sources/SonyHeadphones/ModelCatalog.swift`.

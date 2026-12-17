@@ -12,8 +12,11 @@ final class ConnectPopup {
     private var panel: NSPanel?
     private var dismissWork: DispatchWorkItem?
 
-    func show(battery: Int?, charging: Bool) {
+    func show(name: String, picture: String?, form: ModelCatalog.FormFactor = .headphones, battery: Int?, charging: Bool) {
         guard Prefs.shared.connectPopup else { return }
+        model.name = name
+        model.picture = picture
+        model.form = form
         model.battery = battery
         model.charging = charging
         model.visible = false
@@ -83,6 +86,9 @@ final class ConnectPopup {
 @MainActor
 final class PopupModel: ObservableObject {
     @Published var visible = false
+    @Published var name = "Headphones"
+    @Published var picture: String?
+    @Published var form: ModelCatalog.FormFactor = .headphones
     @Published var battery: Int?
     @Published var charging = false
 }
@@ -97,11 +103,11 @@ struct ConnectCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ProductImage(cutout: true)
-                .frame(width: 39, height: 52)
+            ProductImage(picture: model.picture, form: model.form)
+                .frame(width: 56, height: 52)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             VStack(alignment: .leading, spacing: 2) {
-                Text("WH-CH720N").font(.system(size: 14, weight: .semibold))
+                Text(model.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 Text("Connected").font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)

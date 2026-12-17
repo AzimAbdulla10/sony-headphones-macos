@@ -10,17 +10,20 @@ struct EqualizerScreen: View {
         VStack(spacing: 0) {
             ScreenHeader(title: "Equalizer") { phones.page = .main }
             VStack(spacing: 14) {
-                RowGroup {
-                    EQGraph(bands: phones.eqBands).frame(height: 120).padding(12)
+                if !phones.eqBands.isEmpty {
+                    RowGroup {
+                        EQGraph(bands: phones.eqBands, labels: phones.eqBandLabels, clearBass: phones.eqClearBass)
+                            .frame(height: 120).padding(12)
+                    }
                 }
                 VStack(spacing: 0) {
                     SectionLabel(text: "Presets")
                     RowGroup {
                         LazyVGrid(columns: columns, spacing: 4) {
-                            ForEach(EQPreset.allCases) { preset in
-                                PresetChip(name: preset.name, selected: phones.eq == preset) {
-                                    phones.eq = preset
-                                    phones.applyEQ()
+                            // The presets this device has, as it lists them.
+                            ForEach(phones.eqPresets) { preset in
+                                PresetChip(name: preset.name, selected: phones.eqPreset == preset.id) {
+                                    phones.setEQPreset(preset.id)
                                 }
                             }
                         }
@@ -54,23 +57,29 @@ struct PresetChip: View {
     }
 }
 
-/// Smooth curve through the five bands (-10...+10 dB) with Clear Bass as a bar on the left.
+/// Smooth curve through the bands, with Clear Bass as a bar on the left where the device has it.
+/// The scale fits the largest level (±10 dB for most devices, ±6 for 10-band ones).
 struct EQGraph: View {
-    /// From the headphones: [400, 1k, 2.5k, 6.3k, 16k, Clear Bass] (order assumed).
+    /// Band levels in dB, low to high.
     let bands: [Int]
-    static let labels = ["400", "1k", "2.5k", "6.3k", "16k"]
+    /// The bands' frequencies.
+    let labels: [String]
+    let clearBass: Int?
 
     var body: some View {
-        let curve = Array((bands + Array(repeating: 0, count: 6)).prefix(5))
-        let clearBass = bands.count > 5 ? bands[5] : 0
+        let curve = bands.count >= 2 ? bands : bands + Array(repeating: 0, count: 2 - bands.count)
+        // Most devices go to ±10 dB; the 10-band ones to ±6. Anything larger still fits.
+        let largest = CGFloat((bands + [clearBass ?? 0]).map(abs).max() ?? 0)
+        let range = max(bands.count >= 9 ? 6 : 10, largest)
 
         VStack(spacing: 6) {
             HStack(spacing: 12) {
+                if let clearBass {
                 // Clear Bass bar
                 VStack(spacing: 6) {
                     GeometryReader { g in
                         let mid = g.size.height / 2
-                        let h = mid * CGFloat(abs(clearBass)) / 10
+                        let h = mid * min(CGFloat(abs(clearBass)) / range, 1)
                         ZStack(alignment: .top) {
                             Capsule().fill(Theme.ring.opacity(0.35)).frame(width: 6)
                             Capsule().fill(Theme.accent).frame(width: 6, height: max(h, 3))
@@ -81,12 +90,13 @@ struct EQGraph: View {
                     Text(signed(clearBass)).font(.caption2.monospacedDigit()).foregroundStyle(Theme.text)
                 }
                 .frame(width: 34)
+                }
 
                 // Band curve
                 Canvas { ctx, size in
                     let w = size.width, h = size.height
-                    func y(_ v: Int) -> CGFloat { h / 2 - CGFloat(v) / 10 * (h / 2 - 6) }
-                    for v in [10, 0, -10] {
+                    func y(_ v: Int) -> CGFloat { h / 2 - min(max(CGFloat(v) / range, -1), 1) * (h / 2 - 6) }
+                    for v in [Int(range), 0, -Int(range)] {
                         var grid = Path()
                         grid.move(to: CGPoint(x: 0, y: y(v))); grid.addLine(to: CGPoint(x: w, y: y(v)))
                         ctx.stroke(grid, with: .color(Theme.ring.opacity(v == 0 ? 0.6 : 0.3)),
@@ -108,11 +118,13 @@ struct EQGraph: View {
                 }
             }
             HStack(spacing: 12) {
-                Text("Clear\nBass").font(.system(size: 9)).multilineTextAlignment(.center).frame(width: 34)
-                HStack {
-                    ForEach(Self.labels.indices, id: \.self) { i in
-                        Text(Self.labels[i]).font(.system(size: 10))
-                        if i < Self.labels.count - 1 { Spacer() }
+                if clearBass != nil {
+                    Text("Clear\nBass").font(.system(size: 9)).multilineTextAlignment(.center).frame(width: 34)
+                }
+                HStack(spacing: 0) {
+                    ForEach(labels.indices, id: \.self) { i in
+                        Text(labels[i]).font(.system(size: labels.count > 6 ? 8.5 : 10)).fixedSize()
+                        if i < labels.count - 1 { Spacer(minLength: 0) }
                     }
                 }
             }

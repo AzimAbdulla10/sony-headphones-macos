@@ -64,14 +64,6 @@ struct FramingTests {
     }
 }
 
-struct CommandTests {
-    @Test func noiseCommands() {
-        #expect(Command.setNoise(.off, ambientLevel: 20, focusVoice: false) == [0x68, 0x17, 0x01, 0x00, 0x00, 0x00, 20])
-        #expect(Command.setNoise(.cancel, ambientLevel: 20, focusVoice: false) == [0x68, 0x17, 0x01, 0x01, 0x00, 0x00, 20])
-        #expect(Command.setNoise(.ambient, ambientLevel: 7, focusVoice: true) == [0x68, 0x17, 0x01, 0x01, 0x01, 0x01, 7])
-    }
-}
-
 struct PairedDeviceTests {
     private func entry(_ address: String, slot: UInt8, _ name: String) -> [UInt8] {
         Array(address.utf8) + [slot, UInt8(name.utf8.count)] + Array(name.utf8)
@@ -86,6 +78,14 @@ struct PairedDeviceTests {
         #expect(devices == [PairedDevice(address: "AA:BB:CC:DD:EE:01", name: "Mac", slot: 1),
                             PairedDevice(address: "AA:BB:CC:DD:EE:02", name: "Phone", slot: 0)])
         #expect(playback == 1)
+    }
+
+    @Test func readsTheClassOfDeviceLayout() {
+        // Type 0x02 lists carry a 3-byte class of device between the slot and the name.
+        let p: [UInt8] = [0x37, 0x02, 1] + Array("AA:BB:CC:DD:EE:01".utf8) + [2, 0x5A, 0x02, 0x0C, 5] + Array("Phone".utf8) + [2]
+        let (devices, playback) = PairedDevice.parseList(p, classOfDevice: true)
+        #expect(devices == [PairedDevice(address: "AA:BB:CC:DD:EE:01", name: "Phone", slot: 2)])
+        #expect(playback == 2)
     }
 
     @Test func stopsAtATruncatedEntry() {
