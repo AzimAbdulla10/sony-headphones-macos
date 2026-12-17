@@ -3,7 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>io.github.azimabdulla10.sony-headphones</string>
-    <key>CFBundleName</key><string>SonyHeadphones</string>
+    <key>CFBundleName</key><string>Sony Headphone Control</string>
+    <key>CFBundleDisplayName</key><string>Sony Headphone Control</string>
     <key>CFBundleExecutable</key><string>SonyHeadphones</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
