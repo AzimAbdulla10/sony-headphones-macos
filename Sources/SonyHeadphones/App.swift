@@ -11,7 +11,7 @@ struct SonyHeadphonesApp: App {
     // The menu bar icon and its panel are AppKit (see StatusPanel). SwiftUI still wants a
     // scene, so this is one that never shows.
     var body: some Scene {
-        MenuBarExtra("Sony Headphones", isInserted: .constant(false)) { EmptyView() }
+        MenuBarExtra("Sony Headphone Control", isInserted: .constant(false)) { EmptyView() }
     }
 }
 
