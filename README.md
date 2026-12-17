@@ -1,4 +1,4 @@
-# Sony Headphones for macOS
+# Sony Headphone Control for macOS
 
 Control your Sony headphones and earbuds from the Mac menu bar: battery, noise control, equalizer
 presets and multipoint, without picking up your phone. Works with the models Sony's own app
@@ -58,13 +58,13 @@ protocol log (⋮ → **Show protocol log**). Speakers aren't supported.
 
 ## Install
 
-1. Download the **SonyHeadphones .dmg** file from the
+1. Download the **SonyHeadphoneControl .dmg** file from the
    [latest release](https://github.com/AzimAbdulla10/sony-headphones-macos/releases/latest).
-2. Open it and drag **SonyHeadphones** onto the **Applications** folder.
-3. Open **SonyHeadphones** from Applications. The first time, macOS says it can't verify the app
+2. Open it and drag **Sony Headphone Control** onto the **Applications** folder.
+3. Open **Sony Headphone Control** from Applications. The first time, macOS says it can't verify the app
    and won't open it. Click **Done**, then allow it once:
    1. Open System Settings → **Privacy & Security**.
-   2. Scroll down to Security, where it says SonyHeadphones was blocked, and click
+   2. Scroll down to Security, where it says Sony Headphone Control was blocked, and click
       **Open Anyway**.
    3. Confirm with your password or Touch ID, and click **Open Anyway** again if asked.
 
@@ -86,7 +86,7 @@ Security again. Your Bluetooth permission and settings carry over.
 ### Uninstall
 
 If you turned on **Open at Login**, turn it off first. Then choose **⋮ → Quit** and move
-**SonyHeadphones.app** from Applications to the Trash. To also remove its settings and saved
+**Sony Headphone Control** from Applications to the Trash. To also remove its settings and saved
 pictures:
 
 ```bash
@@ -123,7 +123,7 @@ stops connecting by itself until you choose Connect again.
 
 **The app never connects, or says "Bluetooth is off" while Bluetooth is on.** The app probably
 doesn't have Bluetooth permission. Open System Settings → Privacy & Security → Bluetooth and turn
-on **SonyHeadphones**, then quit and reopen the app.
+on **Sony Headphone Control**, then quit and reopen the app.
 
 **The panel says "Couldn't connect."** Click **Try Again**. If it keeps failing, turn the
 headphones off and on, then try again.
@@ -155,8 +155,8 @@ A copy you build yourself opens without the Privacy & Security step. Other comma
 ```bash
 swift build                     # build
 swift test                      # run the tests
-./scripts/build-app.sh          # build build/SonyHeadphones.app without installing it
-./scripts/make-dmg.sh           # build for Apple silicon and Intel, and pack build/SonyHeadphones-<version>.dmg
+./scripts/build-app.sh          # build "build/Sony Headphone Control.app" without installing it
+./scripts/make-dmg.sh           # build for Apple silicon and Intel, and pack build/SonyHeadphoneControl-<version>.dmg
 ```
 
 Renders of the panel with sample data, useful when changing the design:
