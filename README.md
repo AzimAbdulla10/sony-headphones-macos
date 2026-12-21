@@ -20,14 +20,14 @@ own app supports, and shows only the controls your model has.
   <sub>▶ <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/blob/main/docs/launch.mp4">Watch the 24-second launch film with sound</a></sub>
 </p>
 
-<p align="center">
-  <img src="docs/screenshot.png" width="900" alt="The panel: the main screen with battery and noise control, the Equalizer screen and the Devices screen">
-</p>
-
 > **Unofficial.** This app is not made, endorsed or supported by Sony. It talks to the headphones
 > over Bluetooth the same way Sony's phone app does.
 
 ## Features
+
+<p align="center">
+  <img src="docs/screenshot.png" width="900" alt="The panel: the main screen with battery and noise control, the Equalizer screen and the Devices screen">
+</p>
 
 - **Battery at a glance.** A thin bar under the menu bar icon shows the charge, and turns orange at
   20% or less. Hover over the icon to see the percentage. Earbuds show each bud and the case.
