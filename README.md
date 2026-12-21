@@ -230,6 +230,11 @@ Sony's image server when needed, and they are not part of this repository.
   is used.
 - The table of model pictures comes from [acouplet](https://github.com/baglayan/acouplet) (MIT);
   its licence notice is in `Sources/SonyHeadphones/ModelCatalog.swift`.
+- The launch film was made with [brag](https://github.com/latent-spaces/brag) and
+  [three.js](https://threejs.org), and set in
+  [Anybody](https://github.com/Etcetera-Type-Co/Anybody) (SIL Open Font License). Its soundtrack
+  uses GarageBand's Apple Loops, and some sound effects are from [Kenney](https://kenney.nl) (CC0).
+  The headphones in it are the app's own drawing, not a Sony product.
 
 ## License
 
