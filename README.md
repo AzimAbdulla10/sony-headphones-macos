@@ -16,8 +16,8 @@ equalizer and multipoint, right in the menu bar. It works with the headphones an
 own app supports, and shows only the controls your model has.
 
 <p align="center">
-  <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/blob/main/docs/launch.mp4"><img src="docs/launch.webp" width="900" alt="The launch film: Sony never made a Mac app for these. So I did. Click to watch it with sound."></a><br>
-  <sub>▶ <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/blob/main/docs/launch.mp4">Watch the 24-second launch film with sound</a></sub>
+  <a href="https://cdn.jsdelivr.net/gh/AzimAbdulla10/sony-headphones-macos@5d0cafec82754598d2963c5e4eb0a06428effbb0/docs/launch.mp4"><img src="docs/launch.webp" width="900" alt="The launch film: Sony never made a Mac app for these. So I did. Click to watch it with sound."></a><br>
+  <sub>▶ <a href="https://cdn.jsdelivr.net/gh/AzimAbdulla10/sony-headphones-macos@5d0cafec82754598d2963c5e4eb0a06428effbb0/docs/launch.mp4">Watch the 24-second launch film with sound</a></sub>
 </p>
 
 > **Unofficial.** This app is not made, endorsed or supported by Sony. It talks to the headphones
