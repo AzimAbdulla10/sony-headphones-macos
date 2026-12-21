@@ -16,8 +16,8 @@ presets and multipoint, without picking up your phone. Works with the models Son
 supports, and shows only the controls your model has.
 
 <p align="center">
-  <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/raw/main/docs/launch.mp4"><img src="docs/launch.webp" width="900" alt="The launch film: Sony never made a Mac app for these. So I did. Click to watch it with sound."></a><br>
-  <sub>▶ <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/raw/main/docs/launch.mp4">Watch the 24-second launch film with sound</a></sub>
+  <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/blob/main/docs/launch.mp4"><img src="docs/launch.webp" width="900" alt="The launch film: Sony never made a Mac app for these. So I did. Click to watch it with sound."></a><br>
+  <sub>▶ <a href="https://github.com/AzimAbdulla10/sony-headphones-macos/blob/main/docs/launch.mp4">Watch the 24-second launch film with sound</a></sub>
 </p>
 
 <p align="center">
