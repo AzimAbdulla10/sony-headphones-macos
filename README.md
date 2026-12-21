@@ -26,7 +26,7 @@ own app supports, and shows only the controls your model has.
 ## Features
 
 <p align="center">
-  <img src="docs/screenshot.png" width="900" alt="The panel: the main screen with battery and noise control, the Equalizer screen and the Devices screen">
+  <img src="docs/screenshot.png" width="900" alt="The panel: the main screen with battery, noise control and Settings, the Equalizer screen with a draggable curve, and the Devices screen">
 </p>
 
 - **Battery at a glance.** A thin bar under the menu bar icon shows the charge, and turns orange at
