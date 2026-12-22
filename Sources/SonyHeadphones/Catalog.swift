@@ -91,7 +91,9 @@ final class ProductPictures: ObservableObject {
     /// Read from the cache folder while a view was drawing, where publishing isn't allowed.
     private var cached: [String: NSImage] = [:]
     private var loading: Set<String> = []
-    private var failed: Set<String> = []
+    /// When a download last failed, to try again a while later (offline the first time, say).
+    private var failed: [String: Date] = [:]
+    private static let retryAfter: TimeInterval = 60
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SonyHeadphones", category: "pictures")
 
     private static var folder: URL? {
@@ -120,7 +122,8 @@ final class ProductPictures: ObservableObject {
     }
 
     private func load(_ id: String) {
-        guard !loading.contains(id), !failed.contains(id), Self.valid(id) else { return }
+        guard !loading.contains(id), Self.valid(id),
+              failed[id].map({ Date().timeIntervalSince($0) > Self.retryAfter }) ?? true else { return }
         loading.insert(id)
         let file = Self.folder?.appendingPathComponent("\(id).png")
         Task {
@@ -140,13 +143,14 @@ final class ProductPictures: ObservableObject {
             } catch {
                 Self.log.error("Picture \(id, privacy: .public) not loaded: \(error.localizedDescription, privacy: .public)")
                 loading.remove(id)
-                failed.insert(id)
+                failed[id] = Date()
             }
         }
     }
 
     private func finish(_ id: String, _ image: NSImage) {
         loading.remove(id)
+        failed[id] = nil
         images[id] = image
     }
 
