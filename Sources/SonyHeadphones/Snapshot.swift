@@ -115,13 +115,37 @@ enum Snapshot {
             PairedDevice(address: "AA:AA:AA:AA:AA:03", name: "Windows PC", slot: 0),
         ]
         phones.playbackAddress = "AA:AA:AA:AA:AA:02"
+        // `long`: the widest texts there are, to see that everything still fits.
+        if args.contains("long") {
+            phones.devices = [
+                PairedDevice(address: "AA:AA:AA:AA:AA:01", name: "Alexandra's iPhone 17 Pro Max", slot: 2),
+                PairedDevice(address: "AA:AA:AA:AA:AA:02", name: "Christopher's MacBook Pro 16-inch", slot: 1),
+                PairedDevice(address: "AA:AA:AA:AA:AA:03", name: "Living Room BRAVIA XR 65-inch", slot: 0),
+            ]
+            phones.battery = 100
+            phones.charging = true
+            if buds {
+                let full = BatteryReading(level: 100, charging: true)
+                phones.earbuds = .init(left: full, right: full, cradle: full)
+            }
+            phones.eqPreset = 0x06
+            phones.eqPresets = EQMessages.names.keys.sorted().map { EQPresetInfo(id: $0, name: EQMessages.name($0)) }
+        }
+        // `tenbands`: the equalizer of a WH-1000XM6, ten bands without Clear Bass.
+        if args.contains("tenbands") {
+            phones.previewEqualizer(dialect: .v2, steps: [6, 8, 10, 9, 7, 5, 4, 6, 9, 12],
+                                    bandInfo: .init(entries: EQMessages.defaultLabels(count: 10)), stepCount: 13)
+        }
 
         let view: AnyView
         if args.contains("popup") {
             let model = PopupModel()
             model.visible = true
-            model.battery = args.contains("low") ? 20 : 72
+            model.battery = args.contains("low") ? 20 : phones.battery
+            model.charging = phones.charging
             if args.contains("low") { model.status = "Battery low" }
+            if let arg = args.first(where: { $0.hasPrefix("status=") }) { model.status = String(arg.dropFirst(7)) }
+            model.form = phones.model?.form ?? .headphones
             model.name = phones.deviceName
             model.picture = phones.pictureID
             view = AnyView(ConnectCard(model: model).background(Color(.sRGB, white: 0.85)))
