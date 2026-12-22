@@ -170,7 +170,9 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             ink.withAlphaComponent(0.3).setFill()
             NSBezierPath(roundedRect: track, xRadius: 1, yRadius: 1).fill()
             var fill = track
-            fill.size.width = max(thickness, track.width * CGFloat(min(max(level, 0), 100)) / 100)
+            // In steps with their types spelled out: Swift 6.1 finds the one-line form ambiguous.
+            let share = CGFloat(min(max(level, 0), 100)) / CGFloat(100)
+            fill.size.width = max(CGFloat(thickness), track.width * share)
             (low ? NSColor.systemOrange : ink).setFill()
             NSBezierPath(roundedRect: fill, xRadius: 1, yRadius: 1).fill()
             return true
