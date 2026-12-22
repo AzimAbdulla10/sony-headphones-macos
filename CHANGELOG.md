@@ -10,9 +10,25 @@ New:
 - The panel says when a newer version is out, and offers once to open the app at login.
 - VoiceOver says which noise mode, preset and playing device are selected, and can adjust the
   equalizer.
+- Devices has a Disconnect button for the device that isn't playing. It took a right-click before.
+
+Changed:
+
+- No more cut-off text: headphone and device names, the reason the headphones aren't connected,
+  "Auto power off", the earbuds' batteries and the notification all fit, whatever the model.
+- Switches, the ambient level slider and the options in Settings have the app's own colors, so
+  it's easy to see what is on.
+- The ⋮ button is upright and easier to hit. Its menu is in groups and shows the app's version.
+- The equalizer's labels sit exactly under their points.
+- The panel opens on its main screen again after being closed.
+- The menu bar icon keeps its width when the noise mode changes, so nothing beside it shifts.
+- The protocol log has a Copy button, and leaves out the names and addresses of your other devices.
 
 Fixed:
 
+- Changing the noise mode a few times in a row: the headphones' late report of an earlier change
+  could undo the newest one for a moment, and "next mode" could pick the same mode twice.
+- The "Not connected" notification showed the last battery level as if it were current.
 - Commands are numbered the way the headphones expect. Models stricter than the WH-CH720N may
   have ignored changes before.
 - A command the headphones don't confirm is sent again. If a change still doesn't get through,
