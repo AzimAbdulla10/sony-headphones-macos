@@ -418,3 +418,15 @@ struct LowBatteryTests {
         #expect(warnings([(8, false), (9, false), (90, false), (20, false)]) == [true, false, false, true])
     }
 }
+
+struct UpdateTests {
+    @Test func comparesVersionsByNumber() {
+        #expect(Updates.isNewer("v1.5", than: "1.4"))
+        #expect(Updates.isNewer("v1.10", than: "1.9"))
+        #expect(Updates.isNewer("v1.4.1", than: "1.4"))
+        #expect(!Updates.isNewer("v1.4.0", than: "1.4"))
+        #expect(!Updates.isNewer("v1.4", than: "1.5"))
+        #expect(!Updates.isNewer("nightly", than: "1.4"))
+        #expect(!Updates.isNewer("v1.5", than: ""))
+    }
+}

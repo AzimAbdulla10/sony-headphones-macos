@@ -90,6 +90,7 @@ enum Snapshot {
                                 bandInfo: .init(entries: ["400", "1k", "2.5k", "6.3k", "16k", nil]), stepCount: 21)
         if args.contains("eq") { phones.page = .equalizer }
         if args.contains("ambient") { phones.page = .ambient }
+        if args.contains("update") { Updates.shared.available = "9.9" }
         if args.contains("devices") { phones.page = .devices }
         if args.contains("settings") {
             phones.page = .settings

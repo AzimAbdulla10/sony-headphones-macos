@@ -171,6 +171,13 @@ final class Prefs: ObservableObject {
         didSet { UserDefaults.standard.set(lowBatteryAlert, forKey: "lowBatteryAlert") }
     }
 
+    @Published var checkForUpdates = UserDefaults.standard.object(forKey: "checkForUpdates") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(checkForUpdates, forKey: "checkForUpdates")
+            if !checkForUpdates { Updates.shared.available = nil }
+        }
+    }
+
     /// Off until chosen: the keys are taken from every app.
     @Published var shortcuts = UserDefaults.standard.bool(forKey: "shortcuts") {
         didSet {

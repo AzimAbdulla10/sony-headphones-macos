@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel = StatusPanel(phones: phones)
         HotKeys.shared.perform = { phones.perform($0) }
         HotKeys.shared.enabled = Prefs.shared.shortcuts
+        // Not under `swift run`, which has no version of its own to compare.
+        if LoginItem.available { Updates.shared.start() }
     }
 }
 
@@ -133,9 +135,50 @@ struct MainScreen: View {
             } else {
                 OfflineRow(phones: phones)
             }
+            Notice()
             if phones.showLog { LogCard(log: phones.log).padding(.horizontal, 12).padding(.top, 10) }
         }
         .padding(.bottom, 12)
+    }
+}
+
+/// A line at the bottom of the main screen for something to decide, with a way to dismiss it.
+struct Notice: View {
+    @ObservedObject private var updates = Updates.shared
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let version = updates.available, version != updates.dismissed {
+            NoticeRow(text: "Version \(version) is available", action: "Get it") {
+                if let page = Updates.releasePage { openURL(page) }
+            } dismiss: {
+                updates.dismissed = version
+            }
+        }
+    }
+}
+
+struct NoticeRow: View {
+    let text: String
+    let action: String
+    let perform: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(text).font(.system(size: 12.5)).foregroundStyle(Theme.text).lineLimit(1)
+            Spacer(minLength: 8)
+            Button(action, action: perform).buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.faint)
+                    .frame(width: 18, height: 18).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Not now").help("Not now")
+        }
+        .padding(.leading, 12).padding(.trailing, 8).frame(height: 36)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 12).padding(.top, 10)
     }
 }
 
@@ -412,6 +455,7 @@ struct SettingsMenu: View {
             if LoginItem.available {
                 Toggle("Open at Login", isOn: $prefs.openAtLogin)
             }
+            Toggle("Check for updates daily", isOn: $prefs.checkForUpdates)
             Divider()
             if phones.connected {
                 Button("Disconnect from headphones") { phones.disconnect() }
