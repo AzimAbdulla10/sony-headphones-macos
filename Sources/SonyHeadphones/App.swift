@@ -135,7 +135,7 @@ struct MainScreen: View {
             } else {
                 OfflineRow(phones: phones)
             }
-            Notice()
+            Notice(connected: phones.connected)
             if phones.showLog { LogCard(log: phones.log).padding(.horizontal, 12).padding(.top, 10) }
         }
         .padding(.bottom, 12)
@@ -144,11 +144,23 @@ struct MainScreen: View {
 
 /// A line at the bottom of the main screen for something to decide, with a way to dismiss it.
 struct Notice: View {
+    let connected: Bool
+    @ObservedObject private var prefs = Prefs.shared
     @ObservedObject private var updates = Updates.shared
     @Environment(\.openURL) private var openURL
 
+    init(connected: Bool) { self.connected = connected }
+
     var body: some View {
-        if let version = updates.available, version != updates.dismissed {
+        // Once it has worked, not before: a restart would otherwise leave the menu bar empty.
+        if connected, LoginItem.available, !prefs.openAtLogin, !prefs.loginOffered {
+            NoticeRow(text: "Open when you log in?", action: "Turn on") {
+                prefs.openAtLogin = true
+                prefs.loginOffered = true
+            } dismiss: {
+                prefs.loginOffered = true
+            }
+        } else if let version = updates.available, version != updates.dismissed {
             NoticeRow(text: "Version \(version) is available", action: "Get it") {
                 if let page = Updates.releasePage { openURL(page) }
             } dismiss: {

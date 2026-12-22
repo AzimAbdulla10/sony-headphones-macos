@@ -186,6 +186,11 @@ final class Prefs: ObservableObject {
         }
     }
 
+    /// Whether the panel has offered to open the app at login, so it only asks once.
+    @Published var loginOffered = UserDefaults.standard.bool(forKey: "loginOffered") {
+        didSet { UserDefaults.standard.set(loginOffered, forKey: "loginOffered") }
+    }
+
     @Published var openAtLogin = LoginItem.available && LoginItem.enabled {
         didSet {
             guard openAtLogin != LoginItem.enabled else { return }
