@@ -29,6 +29,7 @@ Fixed:
 - Changing the noise mode a few times in a row: the headphones' late report of an earlier change
   could undo the newest one for a moment, and "next mode" could pick the same mode twice.
 - The "Not connected" notification showed the last battery level as if it were current.
+- Changing the ambient level and switching to another mode right after brought the old level back.
 - Commands are numbered the way the headphones expect. Models stricter than the WH-CH720N may
   have ignored changes before.
 - A command the headphones don't confirm is sent again. If a change still doesn't get through,
