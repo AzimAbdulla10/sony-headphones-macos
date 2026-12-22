@@ -258,7 +258,7 @@ struct Hero: View {
             .frame(height: 116)
             VStack(spacing: 4) {
                 Text(phones.deviceName).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 16)
                 if let buds = phones.earbuds {
                     // All three charging at 100% would reach the panel's edges: smaller then.
                     ViewThatFits(in: .horizontal) {
