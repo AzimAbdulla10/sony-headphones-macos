@@ -461,7 +461,9 @@ struct SettingsMenu: View {
                 Toggle("Use shortcuts in any app", isOn: $prefs.shortcuts)
                 Divider()
                 ForEach(HotKeys.Action.allCases, id: \.self) { action in
-                    Button(action.title) { phones.perform(action) }.disabled(!phones.connected)
+                    Button(action.title) { phones.perform(action) }
+                        .keyboardShortcut(KeyEquivalent(action.letter), modifiers: [.control, .option, .command])
+                        .disabled(!phones.connected)
                 }
             }
             if LoginItem.available {

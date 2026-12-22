@@ -20,13 +20,17 @@ final class HotKeys {
             }
         }
 
-        /// For the menu.
+        /// The same key, for the menu.
+        var letter: Character {
+            switch self { case .cancel: "1"; case .ambient: "2"; case .off: "3"; case .next: "n" }
+        }
+
         var title: String {
             switch self {
-            case .cancel: "⌃⌥⌘1  Noise Canceling"
-            case .ambient: "⌃⌥⌘2  Ambient Sound"
-            case .off: "⌃⌥⌘3  Off"
-            case .next: "⌃⌥⌘N  Next mode"
+            case .cancel: NoiseMode.cancel.sonyName
+            case .ambient: NoiseMode.ambient.sonyName
+            case .off: NoiseMode.off.sonyName
+            case .next: "Next mode"
             }
         }
     }
@@ -62,7 +66,7 @@ final class HotKeys {
             let status = RegisterEventHotKey(UInt32(action.key), UInt32(controlKey | optionKey | cmdKey), id,
                                              GetApplicationEventTarget(), 0, &ref)
             if let ref { registered.append(ref) } else {
-                Self.log.error("Shortcut \(action.title, privacy: .public) not available (\(status))")
+                Self.log.error("Shortcut ⌃⌥⌘\(String(action.letter), privacy: .public) not available (\(status))")
             }
         }
     }
