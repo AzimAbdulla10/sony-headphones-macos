@@ -676,11 +676,11 @@ enum AutoPowerOffMessages {
 
     static func label(_ code: UInt8) -> String {
         switch code {
-        case 0x00: "After 5 minutes"
-        case 0x04: "After 15 minutes"
-        case 0x01: "After 30 minutes"
-        case 0x02: "After 1 hour"
-        case 0x03: "After 3 hours"
+        case 0x00: "5 minutes"
+        case 0x04: "15 minutes"
+        case 0x01: "30 minutes"
+        case 0x02: "1 hour"
+        case 0x03: "3 hours"
         case 0x10: "When taken off"
         case 0x11: "Off"
         default: "Option \(code)"

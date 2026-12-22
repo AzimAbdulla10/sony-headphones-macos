@@ -806,8 +806,9 @@ struct SettingRow<Control: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 13)).frame(width: 18, height: 18)
-            Text(title).font(.system(size: 13.5)).lineLimit(1)
-            Spacer(minLength: 8)
+            // Never cut short: the control beside it gives way instead.
+            Text(title).font(.system(size: 13.5)).lineLimit(1).fixedSize()
+            Spacer(minLength: 0)
             control
         }
         .foregroundStyle(Theme.text)
