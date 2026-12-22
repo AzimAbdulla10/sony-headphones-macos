@@ -87,6 +87,12 @@ func string8(_ p: [UInt8], at i: Int) -> String? {
 enum NoiseMode: String, CaseIterable, Identifiable {
     case cancel = "Noise Cancelling", ambient = "Ambient Sound", off = "Off"
     var id: String { rawValue }
+
+    /// The mode after this one, going round the ones a device has.
+    func next(in modes: [NoiseMode]) -> NoiseMode {
+        guard !modes.isEmpty else { return self }
+        return modes[((modes.firstIndex(of: self) ?? -1) + 1) % modes.count]
+    }
 }
 
 /// What a connected device can do, worked out from the functions it reports. Only features

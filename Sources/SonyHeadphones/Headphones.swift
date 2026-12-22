@@ -488,6 +488,29 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         change(ConnectionModeMessages.set(mode, type: t, dialect: dialect))
     }
 
+    func setNoiseMode(_ mode: NoiseMode) {
+        guard noiseModes.contains(mode) else { return }
+        noiseMode = mode
+        applyNoise()
+    }
+
+    /// A keyboard shortcut. The panel is closed, so a card shows what happened.
+    func perform(_ shortcut: HotKeys.Action) {
+        guard connected else { showPopup("Not connected", seconds: 1.5); return }
+        let mode: NoiseMode = switch shortcut {
+        case .cancel: .cancel
+        case .ambient: .ambient
+        case .off: .off
+        case .next: noiseMode.next(in: noiseModes)
+        }
+        guard noiseModes.contains(mode) else {
+            showPopup(noiseModes.isEmpty ? "No noise control on this model" : "No \(mode.sonyName) on this model", seconds: 1.5)
+            return
+        }
+        setNoiseMode(mode)
+        showPopup(mode.sonyName, seconds: 1.5)
+    }
+
     func applyNoise() {
         pendingNoise?.cancel()
         guard let dialect, let n = features.noise else { return }

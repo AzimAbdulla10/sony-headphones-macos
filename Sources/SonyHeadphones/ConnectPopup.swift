@@ -171,6 +171,14 @@ final class Prefs: ObservableObject {
         didSet { UserDefaults.standard.set(lowBatteryAlert, forKey: "lowBatteryAlert") }
     }
 
+    /// Off until chosen: the keys are taken from every app.
+    @Published var shortcuts = UserDefaults.standard.bool(forKey: "shortcuts") {
+        didSet {
+            UserDefaults.standard.set(shortcuts, forKey: "shortcuts")
+            HotKeys.shared.enabled = shortcuts
+        }
+    }
+
     @Published var openAtLogin = LoginItem.available && LoginItem.enabled {
         didSet {
             guard openAtLogin != LoginItem.enabled else { return }

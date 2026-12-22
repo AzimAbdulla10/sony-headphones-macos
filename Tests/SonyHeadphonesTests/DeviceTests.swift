@@ -181,6 +181,13 @@ struct NoiseTests {
         #expect(NoiseMessages.parse([0x69, 0x02, 0x00, 0x02, 0x00, 0x01, 0x00, 0x05], dialect: .v1)?.mode == .off)
     }
 
+    @Test func nextModeGoesRoundTheOnesTheDeviceHas() {
+        #expect(NoiseMode.cancel.next(in: [.cancel, .ambient, .off]) == .ambient)
+        #expect(NoiseMode.off.next(in: [.cancel, .ambient, .off]) == .cancel)
+        #expect(NoiseMode.off.next(in: [.ambient, .off]) == .ambient)
+        #expect(NoiseMode.off.next(in: []) == .off)
+    }
+
     @Test func levelRangeAndVoiceFromTheCapability() {
         #expect(NoiseMessages.parseCapability([0x61, 0x17, 0x02, 0x00, 0x01, 0x14, 0x01, 0x01, 0x01, 0x14, 0x01], dialect: .v2)
             == .init(levels: 1...20, focusVoice: true))

@@ -20,7 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: StatusPanel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel = StatusPanel(phones: Headphones())
+        let phones = Headphones()
+        panel = StatusPanel(phones: phones)
+        HotKeys.shared.perform = { phones.perform($0) }
+        HotKeys.shared.enabled = Prefs.shared.shortcuts
     }
 }
 
@@ -399,6 +402,13 @@ struct SettingsMenu: View {
             Toggle("Show protocol log", isOn: $phones.showLog)
             Toggle("Show popup when connected", isOn: $prefs.connectPopup)
             Toggle("Warn when battery is low", isOn: $prefs.lowBatteryAlert)
+            Menu("Keyboard shortcuts") {
+                Toggle("Use shortcuts in any app", isOn: $prefs.shortcuts)
+                Divider()
+                ForEach(HotKeys.Action.allCases, id: \.self) { action in
+                    Button(action.title) { phones.perform(action) }.disabled(!phones.connected)
+                }
+            }
             if LoginItem.available {
                 Toggle("Open at Login", isOn: $prefs.openAtLogin)
             }
@@ -451,8 +461,7 @@ struct ModeSwitch: View {
             HStack(spacing: 0) {
                 ForEach(modes) { mode in
                     Button {
-                        phones.noiseMode = mode
-                        phones.applyNoise()
+                        phones.setNoiseMode(mode)
                     } label: {
                         Glyph(kind: mode.glyph, color: mode == phones.noiseMode ? Theme.onAccent : Theme.text)
                             .frame(width: 24, height: 24)
