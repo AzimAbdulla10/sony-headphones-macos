@@ -795,3 +795,14 @@ enum ConnectionModeMessages {
         }
     }
 }
+
+/// Questions the headphones ask before some changes take effect ("this will disconnect…").
+enum AlertMessages {
+    /// The "yes" to a `99 type message action` alert, or nil if it isn't one that asks (action 0
+    /// only informs). The alert type is 0x00 on v2 and 0x01 on v1.
+    static func answer(to p: [UInt8], dialect: Dialect) -> [UInt8]? {
+        let type: UInt8 = dialect == .v1 ? 0x01 : 0x00
+        guard p.count >= 4, p[0] == 0x99, p[1] == type, p[3] != 0x00 else { return nil }
+        return [0x98, type, p[2], 0x01]
+    }
+}

@@ -68,7 +68,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         eqPreset = preset
         eqRaw = steps
         updateBands()
-        send(EQMessages.setBands(steps, preset: preset, type: eq.inquiredType, dialect: dialect, ultMode: ultMode))
+        change(EQMessages.setBands(steps, preset: preset, type: eq.inquiredType, dialect: dialect, ultMode: ultMode))
     }
 
     /// For the snapshot tool: an equalizer as a device would report it, without a connection.
@@ -146,10 +146,11 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var device: IOBluetoothDevice?
     private var channel: IOBluetoothRFCOMMChannel?
     private var rx: [UInt8] = []
-    private var seq: UInt8 = 0
-    private var queue: [(type: UInt8, payload: [UInt8])] = []
-    private var awaitingAck = false
+    private var commands = CommandQueue()
+    /// Bumped with every send, so an earlier send's timeout is ignored.
     private var sentCount = 0
+    /// When the user last changed something here, for answering the headphones' questions about it.
+    private var lastChange: Date?
 
     // Connection bookkeeping
     private var attempt = 0
@@ -398,8 +399,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private func drop() {
         stepGeneration += 1
         closeChannel()
-        queue.removeAll()
-        awaitingAck = false
+        commands = CommandQueue()
     }
 
     private func willSleep() {
@@ -449,25 +449,25 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     func setAutoPowerOff(_ code: UInt8) {
         guard let dialect, let t = features.autoPowerOff else { return }
         autoPowerOff = code
-        send(AutoPowerOffMessages.set(code, type: t, dialect: dialect))
+        change(AutoPowerOffMessages.set(code, type: t, dialect: dialect))
     }
 
     func setPauseWhenTakenOff(_ on: Bool) {
         guard let dialect, let t = features.pauseWhenTakenOff else { return }
         pauseWhenTakenOff = on
-        send(PauseMessages.set(on, type: t, dialect: dialect))
+        change(PauseMessages.set(on, type: t, dialect: dialect))
     }
 
     func setDSEE(_ on: Bool) {
         guard let dialect, let t = features.dsee else { return }
         dsee = on
-        send(DSEEMessages.set(on, type: t, dialect: dialect))
+        change(DSEEMessages.set(on, type: t, dialect: dialect))
     }
 
     func setConnectionMode(_ mode: UInt8) {
         guard let dialect, let t = features.connectionMode else { return }
         connectionMode = mode
-        send(ConnectionModeMessages.set(mode, type: t, dialect: dialect))
+        change(ConnectionModeMessages.set(mode, type: t, dialect: dialect))
     }
 
     func applyNoise() {
@@ -475,7 +475,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         guard let dialect, let n = features.noise else { return }
         let level = min(max(Int(ambientLevel), ambientLevels.lowerBound), ambientLevels.upperBound)
         let state = NoiseState(mode: noiseMode, focusVoice: focusVoice && hasFocusVoice, level: level)
-        send(NoiseMessages.set(state, type: n.inquiredType, dialect: dialect, previous: lastNoise))
+        change(NoiseMessages.set(state, type: n.inquiredType, dialect: dialect, previous: lastNoise))
     }
 
     /// For the level slider: sends once the value stops changing, whether it moved by
@@ -491,43 +491,57 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     func setEQPreset(_ id: UInt8) {
         guard let dialect, let eq = features.equalizer else { return }
         eqPreset = id
-        send(EQMessages.setPreset(id, type: eq.inquiredType, dialect: dialect, ultMode: ultMode))
+        change(EQMessages.setPreset(id, type: eq.inquiredType, dialect: dialect, ultMode: ultMode))
     }
 
     func switchPlayback(to device: PairedDevice) {
         guard features.multipoint?.canSwitch == true else { return }
-        send(PairedDevice.switchPlayback(device.address), type: MDR.typeData2)
+        change(PairedDevice.switchPlayback(device.address), type: MDR.typeData2)
     }
 
     func setConnected(_ device: PairedDevice, _ connect: Bool) {
         guard let mp = features.multipoint, mp.canConnect else { return }
-        send(PairedDevice.connectionControl(connect ? 1 : 0, device.address, type: mp.inquiredType), type: MDR.typeData2)
+        change(PairedDevice.connectionControl(connect ? 1 : 0, device.address, type: mp.inquiredType), type: MDR.typeData2)
     }
 
     /// The headphones drop a command sent before they've ACKed the previous one,
     /// so commands go out one at a time. Without a connection, commands are dropped rather
     /// than kept: replayed on the next connection, they would undo newer settings.
-    private func send(_ payload: [UInt8], type: UInt8 = MDR.typeData) {
+    private func send(_ payload: [UInt8], type: UInt8 = MDR.typeData, isChange: Bool = false) {
         guard channel != nil, !payload.isEmpty else { return }
-        queue.append((type, payload))
+        if isChange { lastChange = Date() }
+        commands.add(.init(type: type, payload: payload, isChange: isChange))
         pump()
     }
 
+    /// Sends a change the user made.
+    private func change(_ payload: [UInt8], type: UInt8 = MDR.typeData) { send(payload, type: type, isChange: true) }
+
     private func pump() {
-        guard let channel, !awaitingAck, !queue.isEmpty else { return }
-        let (type, payload) = queue.removeFirst()
-        var bytes = MDR.encode(type: type, seq: seq, payload: payload)
-        appendLog((type == MDR.typeData2 ? "→2 " : "→ ") + hex(payload))
-        awaitingAck = true
+        guard channel != nil, let command = commands.next() else { return }
+        transmit(command)
+    }
+
+    private func transmit(_ command: CommandQueue.Command) {
+        guard let channel else { return }
+        var bytes = MDR.encode(type: command.type, seq: commands.seq, payload: command.payload)
+        appendLog((command.type == MDR.typeData2 ? "→2 " : "→ ") + hex(command.payload))
+        sentCount &+= 1
+        let sent = sentCount
         guard write(&bytes, on: channel) else { return }
-        let sent = sentCount &+ 1
-        sentCount = sent
-        // Don't stall forever if an ACK goes missing.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, self.awaitingAck, self.sentCount == sent else { return }
-            self.appendLog("(no ACK, moving on)")
-            self.awaitingAck = false
-            self.pump()
+            guard let self, self.sentCount == sent, self.channel != nil else { return }
+            switch self.commands.timedOut() {
+            case .resend(let command)?:
+                self.appendLog("(no ACK, sending again)")
+                self.transmit(command)
+            case .gaveUp(let command)?:
+                self.appendLog("(no ACK, giving up)")
+                // The panel already shows the change: read back what the headphones really have.
+                if command.isChange { self.refresh() }
+                self.pump()
+            case nil: break
+            }
         }
     }
 
@@ -593,7 +607,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         connectionMode = nil
         connectionModes = [ConnectionModeMessages.soundQuality, ConnectionModeMessages.stableConnection]
         rx = []
-        seq = 0
+        commands = CommandQueue()
         askProtocol(attempt: 1)
     }
 
@@ -677,9 +691,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     private func handle(_ frame: MDR.Frame) {
         if frame.type == MDR.typeAck {
-            seq = frame.seq ^ 1 // decode only passes 0 or 1
-            awaitingAck = false
-            pump()
+            if commands.acknowledged(frame.seq) { pump() }
             return
         }
         ack(frame.seq)
@@ -725,7 +737,11 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         default: break
         }
         guard discovered else { return }
-        if let parts = BatteryMessages.parse(p, dialect: dialect) {
+        if let answer = AlertMessages.answer(to: p, dialect: dialect) {
+            // "This will disconnect briefly. Continue?" and the like: yes, when it's about
+            // something just changed here. Otherwise it's another app's question.
+            if let lastChange, Date().timeIntervalSince(lastChange) < 10 { send(answer) }
+        } else if let parts = BatteryMessages.parse(p, dialect: dialect) {
             apply(parts)
         } else if let n = features.noise, p[0] == 0x67 || p[0] == 0x69, p[1] == n.inquiredType,
                   let state = NoiseMessages.parse(p, dialect: dialect) {
@@ -865,8 +881,6 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             }
             // Still "connecting" until the headphones have said what they are.
             self.stepGeneration += 1
-            self.queue.removeAll()
-            self.awaitingAck = false
             self.beginDiscovery()
         }
     }

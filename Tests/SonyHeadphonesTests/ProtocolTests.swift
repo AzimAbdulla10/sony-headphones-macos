@@ -95,3 +95,77 @@ struct PairedDeviceTests {
         #expect(playback != nil) // the leftover bytes; harmless, nothing matches slot 0x41
     }
 }
+
+struct CommandQueueTests {
+    private func command(_ byte: UInt8, change: Bool = false) -> CommandQueue.Command {
+        .init(type: MDR.typeData, payload: [byte], isChange: change)
+    }
+
+    /// The headphones answer a command numbered 0 with an ACK numbered 1, and the next is then 1.
+    @Test func numbersAlternate() {
+        var q = CommandQueue()
+        for i in 0..<4 { q.add(command(UInt8(i))) }
+        var numbers: [UInt8] = []
+        while q.next() != nil {
+            numbers.append(q.seq)
+            let r1 = q.acknowledged(q.seq ^ 1)
+            #expect(r1)
+        }
+        #expect(numbers == [0, 1, 0, 1])
+    }
+
+    @Test func oneAtATime() {
+        var q = CommandQueue()
+        q.add(command(1)); q.add(command(2))
+        let r2 = q.next()
+        #expect(r2 == command(1))
+        let r3 = q.next()
+        #expect(r3 == nil)
+        let r4 = q.acknowledged(1)
+        #expect(r4)
+        let r5 = q.next()
+        #expect(r5 == command(2))
+    }
+
+    /// A command sent twice is ACKed twice; the second ACK must not count for the next command.
+    @Test func ignoresALateAck() {
+        var q = CommandQueue()
+        q.add(command(1)); q.add(command(2))
+        _ = q.next()
+        let r6 = q.timedOut()
+        #expect(r6 == .resend(command(1)))
+        let r7 = q.acknowledged(1)
+        #expect(r7)
+        let r8 = q.next()
+        #expect(r8 == command(2))
+        let r9 = q.acknowledged(1)
+        #expect(!r9)
+        #expect(q.inFlight == command(2))
+        let r10 = q.acknowledged(0)
+        #expect(r10)
+    }
+
+    @Test func resendsWithTheSameNumberThenGivesUp() {
+        var q = CommandQueue()
+        q.add(command(1, change: true)); q.add(command(2))
+        _ = q.next()
+        let r11 = q.timedOut()
+        #expect(r11 == .resend(command(1, change: true)))
+        let r12 = q.timedOut()
+        #expect(r12 == .resend(command(1, change: true)))
+        #expect(q.seq == 0)
+        let r13 = q.timedOut()
+        #expect(r13 == .gaveUp(command(1, change: true)))
+        let r14 = q.next()
+        #expect(r14 == command(2))
+    }
+}
+
+struct AlertTests {
+    @Test func confirmsQuestionsOnly() {
+        #expect(AlertMessages.answer(to: [0x99, 0x00, 0x07, 0x01], dialect: .v2) == [0x98, 0x00, 0x07, 0x01])
+        #expect(AlertMessages.answer(to: [0x99, 0x01, 0x01, 0x01], dialect: .v1) == [0x98, 0x01, 0x01, 0x01])
+        #expect(AlertMessages.answer(to: [0x99, 0x00, 0x07, 0x00], dialect: .v2) == nil)
+        #expect(AlertMessages.answer(to: [0x23, 0x00, 0x50, 0x01], dialect: .v2) == nil)
+    }
+}
