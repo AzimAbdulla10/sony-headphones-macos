@@ -751,15 +751,8 @@ struct SettingsScreen: View {
                         RowGroup {
                             if f.autoPowerOff != nil {
                                 SettingRow(icon: "power", title: "Auto power off") {
-                                    Picker("Auto power off", selection: Binding(
-                                        get: { phones.autoPowerOff ?? AutoPowerOffMessages.off },
-                                        set: { phones.setAutoPowerOff($0) })) {
-                                        ForEach(autoOffOptions, id: \.self) { code in
-                                            Text(AutoPowerOffMessages.label(code)).tag(code)
-                                        }
-                                    }
-                                    .labelsHidden().pickerStyle(.menu).fixedSize()
-                                    .disabled(phones.autoPowerOff == nil)
+                                    choice("Auto power off", phones.autoPowerOff, of: autoOffOptions,
+                                           label: AutoPowerOffMessages.label, set: phones.setAutoPowerOff)
                                 }
                                 if f.pauseWhenTakenOff != nil { RowDivider() }
                             }
@@ -784,15 +777,8 @@ struct SettingsScreen: View {
                             }
                             if f.connectionMode != nil {
                                 SettingRow(icon: "antenna.radiowaves.left.and.right", title: "Prioritize") {
-                                    Picker("Prioritize", selection: Binding(
-                                        get: { phones.connectionMode ?? ConnectionModeMessages.soundQuality },
-                                        set: { phones.setConnectionMode($0) })) {
-                                        ForEach(phones.connectionModes, id: \.self) { mode in
-                                            Text(ConnectionModeMessages.label(mode)).tag(mode)
-                                        }
-                                    }
-                                    .labelsHidden().pickerStyle(.menu).fixedSize()
-                                    .disabled(phones.connectionMode == nil)
+                                    choice("Prioritize", phones.connectionMode, of: phones.connectionModes,
+                                           label: ConnectionModeMessages.label, set: phones.setConnectionMode)
                                 }
                             }
                         }
@@ -808,6 +794,28 @@ struct SettingsScreen: View {
         var options = phones.autoPowerOffOptions.isEmpty ? [0x11, 0x00, 0x01, 0x02, 0x03] : phones.autoPowerOffOptions
         if let current = phones.autoPowerOff, !options.contains(current) { options.append(current) }
         return options
+    }
+
+    /// The current option with a small arrow, which opens a menu of them all. Like the switches,
+    /// it waits for the device's value.
+    private func choice(_ title: String, _ value: UInt8?, of options: [UInt8], label: @escaping (UInt8) -> String,
+                        set: @escaping (UInt8) -> Void) -> some View {
+        Menu {
+            Picker(title, selection: Binding(get: { value ?? 0 }, set: set)) {
+                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                Text(value.map(label) ?? "–").font(.system(size: 12.5)).foregroundStyle(Theme.secondary)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.faint)
+            }
+            .frame(height: 28).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .disabled(value == nil)
+        .accessibilityLabel(title).accessibilityValue(value.map(label) ?? "")
     }
 
     /// A switch that waits for the device's value before it can be used.
