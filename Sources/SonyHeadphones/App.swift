@@ -291,13 +291,13 @@ struct Hero: View {
                 Text(phones.deviceName).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 if let buds = phones.earbuds {
-                    // Earbuds: left, right and case, each where it reports.
-                    HStack(spacing: 14) {
-                        BatteryItem(label: "L", reading: buds.left)
-                        BatteryItem(label: "R", reading: buds.right)
-                        if phones.features.battery.cradle != nil { BatteryItem(label: "Case", reading: buds.cradle) }
+                    // All three charging at 100% would reach the panel's edges: smaller then.
+                    ViewThatFits(in: .horizontal) {
+                        batteries(buds)
+                        batteries(buds, compact: true)
                     }
                     .foregroundStyle(Theme.secondary)
+                    .padding(.horizontal, 20)
                 } else if let b = phones.battery {
                     BatteryItem(label: nil, reading: BatteryReading(level: b, charging: phones.charging))
                         .foregroundStyle(Theme.secondary)
@@ -309,6 +309,15 @@ struct Hero: View {
         .frame(maxWidth: .infinity)
         .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 8).padding(.trailing, 8) }
     }
+
+    /// Earbuds: left, right and case, each where it reports.
+    private func batteries(_ buds: Headphones.Earbuds, compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 10 : 14) {
+            BatteryItem(label: "L", reading: buds.left, compact: compact)
+            BatteryItem(label: "R", reading: buds.right, compact: compact)
+            if phones.features.battery.cradle != nil { BatteryItem(label: "Case", reading: buds.cradle, compact: compact) }
+        }
+    }
 }
 
 /// One battery: an optional label (L, R, Case), the gauge and the percentage, or a dash when
@@ -316,16 +325,20 @@ struct Hero: View {
 struct BatteryItem: View {
     let label: String?
     let reading: BatteryReading?
+    var compact = false
 
     var body: some View {
-        HStack(spacing: 5) {
-            if let label { Text(label).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.faint) }
+        HStack(spacing: compact ? 4 : 5) {
+            if let label {
+                Text(label).font(.system(size: compact ? 10.5 : 11.5, weight: .medium)).foregroundStyle(Theme.faint)
+            }
             if let r = reading {
-                BatteryGlyph(level: r.level, color: Theme.secondary).frame(width: 22, height: 11)
-                Text("\(r.level)%").font(.system(size: 13))
-                if r.charging { Image(systemName: "bolt.fill").font(.caption) }
+                BatteryGlyph(level: r.level, color: Theme.secondary)
+                    .frame(width: compact ? 18 : 22, height: compact ? 9 : 11)
+                Text("\(r.level)%").font(.system(size: compact ? 12 : 13))
+                if r.charging { Image(systemName: "bolt.fill").font(.system(size: compact ? 9 : 10)) }
             } else {
-                Text("–").font(.system(size: 13))
+                Text("–").font(.system(size: compact ? 12 : 13))
             }
         }
         .accessibilityElement(children: .combine)
