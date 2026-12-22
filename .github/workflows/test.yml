@@ -33,16 +33,19 @@ jobs:
         run: swift test
       - name: Build the app
         run: ./scripts/build-app.sh
-      - name: Run it
-        # Draws each screen without Bluetooth, so this chip really runs the app.
+      - name: Draw every screen
+        # Without Bluetooth. Not on Intel: GitHub's virtual Intel Macs have no graphics chip, and
+        # macOS aborts when an app draws there. The tests above do run natively on Intel.
+        if: matrix.os == 'macos-15'
         run: |
           app="build/Sony Headphone Control.app/Contents/MacOS/SonyHeadphones"
           file "$app"
-          for screen in "" eq ambient devices settings popup; do
-            "$app" --snapshot "screen-${screen:-main}.png" $screen
-            test -s "screen-${screen:-main}.png"
+          for screen in "" eq ambient devices settings popup "popup low"; do
+            "$app" --snapshot "$(echo "screen-${screen:-main}.png" | tr ' ' -)" $screen
+            test -s "$(echo "screen-${screen:-main}.png" | tr ' ' -)"
           done
       - uses: actions/upload-artifact@v7
+        if: matrix.os == 'macos-15'
         with:
           name: screens-${{ matrix.os }}
           path: screen-*.png
