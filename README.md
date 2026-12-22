@@ -176,7 +176,7 @@ The app's log goes to the macOS system log with device names and addresses hidde
 ## Building from source
 
 Most people should download the app from the latest release instead (see Install). To build it
-yourself you need Apple's Command Line Tools with Swift 5.9 or later. Install them with:
+yourself you need Apple's Command Line Tools with Swift 6.0 or later. Install them with:
 
 ```bash
 xcode-select --install
