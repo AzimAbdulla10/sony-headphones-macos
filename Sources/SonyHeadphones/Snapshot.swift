@@ -101,7 +101,9 @@ enum Snapshot {
             phones.features.pauseWhenTakenOff = 0x01
             phones.features.dsee = 0x01
             phones.features.connectionMode = 0x00
-            phones.autoPowerOff = 0x02
+            // Every option there is, so the menu is as wide as it gets on any model.
+            phones.autoPowerOffOptions = AutoPowerOffMessages.order
+            phones.autoPowerOff = args.contains("longest") ? AutoPowerOffMessages.whenTakenOff : 0x02
             phones.pauseWhenTakenOff = true
             phones.dsee = false
             phones.connectionMode = 0x00
