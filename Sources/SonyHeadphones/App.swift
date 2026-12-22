@@ -654,9 +654,10 @@ struct PanelRow<Icon: View>: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 icon.frame(width: 18, height: 18)
-                Text(title).font(.system(size: 13.5))
+                Text(title).font(.system(size: 13.5)).fixedSize()
                 Spacer(minLength: 8)
-                Text(value).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(value).font(.system(size: 12.5)).foregroundStyle(Theme.secondary)
+                    .lineLimit(2).multilineTextAlignment(.trailing) // a long device name
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.faint)
             }
@@ -883,7 +884,7 @@ struct DevicesCard: View {
                             HStack(spacing: 10) {
                                 Image(systemName: "speaker.slash.fill").font(.system(size: 12))
                                     .foregroundStyle(Theme.faint).frame(width: 18)
-                                Text(device.name).font(.system(size: 13.5)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                Text(device.name).font(.system(size: 13.5)).foregroundStyle(Theme.secondary).lineLimit(2)
                                 Spacer(minLength: 8)
                                 if phones.features.multipoint?.canConnect == true {
                                     Button("Connect") { phones.setConnected(device, true) }
@@ -905,7 +906,7 @@ struct DevicesCard: View {
             HStack(spacing: 10) {
                 Image(systemName: playing ? "speaker.wave.2.fill" : "speaker.fill").font(.system(size: 12))
                     .foregroundStyle(playing ? Theme.accent : Theme.faint).frame(width: 18)
-                Text(device.name).font(.system(size: 13.5)).lineLimit(1)
+                Text(device.name).font(.system(size: 13.5)).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 if playing { Text("Playing").font(.system(size: 12.5)).foregroundStyle(Theme.accent) }
             }
