@@ -221,7 +221,8 @@ Other commands, run from the `sony-headphones-macos` folder:
 Renders of the panel with sample data, useful when changing the design:
 
 - Main screen: `swift run SonyHeadphones --snapshot out.png`
-- A detail screen: add `eq`, `ambient`, `devices` or `popup`
+- Another screen: add `eq`, `ambient`, `devices`, `settings`, `log` or `popup`
+- The longest names and texts, to see that everything fits: add `long`
 - Another model: add for example `model=WF-C700N`; leave features out with `noise=none`,
   `noise=ambient`, `noise=nc`, `noeq` or `nomulti`
 - A not-connected state: add `link=failed`, `link=bluetoothOff` or `link=notPaired`
