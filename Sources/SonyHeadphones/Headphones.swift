@@ -790,11 +790,14 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             apply(parts)
         } else if let n = features.noise, p[0] == 0x67 || p[0] == 0x69, p[1] == n.inquiredType,
                   let state = NoiseMessages.parse(p, dialect: dialect) {
+            let isFirst = lastNoise == nil
             lastNoise = p
             guard pendingNoise == nil else { return } // the level slider is still being moved
             noiseMode = noiseModes.contains(state.mode) ? state.mode : (noiseModes.first ?? .off)
+            // Outside ambient mode the level may read 0, or be the one from before a change made
+            // just before leaving that mode: once known, keep what the user chose.
+            guard state.mode == .ambient || isFirst else { return }
             focusVoice = state.focusVoice
-            // Outside ambient mode the level may read 0: keep the slider where it was.
             if ambientLevels.contains(state.level) { ambientLevel = Double(state.level) }
         } else if let n = features.noise, p[0] == 0x61, p[1] == n.inquiredType,
                   let cap = NoiseMessages.parseCapability(p, dialect: dialect) {
