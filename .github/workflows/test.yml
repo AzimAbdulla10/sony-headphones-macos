@@ -26,7 +26,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Versions
         run: uname -m && sw_vers -productVersion && swift --version
       - name: Tests
@@ -42,7 +42,7 @@ jobs:
             "$app" --snapshot "screen-${screen:-main}.png" $screen
             test -s "screen-${screen:-main}.png"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: screens-${{ matrix.os }}
           path: screen-*.png
