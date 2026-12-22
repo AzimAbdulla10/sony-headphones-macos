@@ -8,6 +8,11 @@ struct CommandQueue {
         let payload: [UInt8]
         /// Changes something on the headphones, rather than asking.
         let isChange: Bool
+        /// What a change asks for, after its code. An equalizer preset is asked for with a band
+        /// count of 0; its report has the bands instead.
+        var asked: ArraySlice<UInt8> {
+            payload.first == 0x58 && payload.count <= 5 ? payload.dropFirst().dropLast() : payload.dropFirst()
+        }
     }
 
     /// Sends in all before giving up on a command.
@@ -17,8 +22,8 @@ struct CommandQueue {
     private(set) var inFlight: Command?
     private var waiting: [Command] = []
     private var tries = 0
-    /// When each setting was last changed, and whether that was right after another change to it.
-    private var changed: [[UInt8]: (at: Date, again: Bool)] = [:]
+    /// The last change to each setting, when it was sent, and whether that was right after another one.
+    private var changed: [[UInt8]: (command: Command, at: Date, again: Bool)] = [:]
 
     mutating func add(_ command: Command) { waiting.append(command) }
 
@@ -31,7 +36,7 @@ struct CommandQueue {
         if command.isChange {
             let setting = Array(command.payload.prefix(2))
             let again = changed[setting].map { now.timeIntervalSince($0.at) < 1 } ?? false
-            changed[setting] = (now, again)
+            changed[setting] = (command, now, again)
         }
         return command
     }
@@ -46,16 +51,17 @@ struct CommandQueue {
     }
 
     /// Whether a report is about an earlier change than the latest one to the same setting. The
-    /// headphones report a change some 0.55 s after getting it: if the user changed it again
-    /// meanwhile, the report arrives just before or after the ACK of that newer change.
+    /// headphones report a new noise mode some 0.55 s after getting it: if the user changed it
+    /// again meanwhile, the report arrives just before or after the ACK of that newer change.
+    /// Presets are reported after 0.1 s, so a report of what was asked for last always counts.
     /// Changes have a code ending in 8, reports in 7 or 9.
     func overtakes(_ report: [UInt8], at now: Date = Date()) -> Bool {
         guard report.count >= 2, [0x07, 0x09].contains(report[0] & 0x0F) else { return false }
         let setting = [report[0] & 0xF0 | 0x08, report[1]]
         let unanswered = [inFlight].compactMap { $0 } + waiting
         if unanswered.contains(where: { $0.isChange && $0.payload.starts(with: setting) }) { return true }
-        guard let latest = changed[setting] else { return false }
-        return latest.again && now.timeIntervalSince(latest.at) < 0.35
+        guard let latest = changed[setting], latest.again, now.timeIntervalSince(latest.at) < 0.35 else { return false }
+        return !report.dropFirst().starts(with: latest.command.asked)
     }
 
     enum Timeout: Equatable { case resend(Command), gaveUp(Command) }

@@ -204,6 +204,20 @@ struct CommandQueueTests {
         #expect(q.overtakes(report, at: start + 0.56))
         #expect(!q.overtakes(report, at: start + 1.03)) // about the second change
     }
+
+    /// Timed on a WH-CH720N: a preset's report, with its bands, comes 0.1 s after it was picked, so
+    /// the curve follows when several presets are picked in a row.
+    @Test func theReportOfTheLastPresetCountsAtOnce() {
+        let start = Date()
+        var q = CommandQueue()
+        for (id, at, ack) in [(UInt8(0x11), 0.0, UInt8(1)), (0x12, 0.46, 0)] {
+            q.add(.init(type: MDR.typeData, payload: EQMessages.setPreset(id, type: 0x00, dialect: .v2, ultMode: nil), isChange: true))
+            _ = q.next(at: start + at)
+            _ = q.acknowledged(ack)
+        }
+        #expect(!q.overtakes([0x59, 0x00, 0x12, 0x06, 0x09, 0x08, 0x07, 0x06, 0x04, 0x07], at: start + 0.58))
+        #expect(q.overtakes([0x59, 0x00, 0x11, 0x06, 0x09, 0x0B, 0x0A, 0x0D, 0x0F, 0x12], at: start + 0.58))
+    }
 }
 
 struct AlertTests {
