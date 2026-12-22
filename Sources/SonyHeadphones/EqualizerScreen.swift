@@ -55,7 +55,7 @@ struct PresetChip: View {
             Text(name)
                 .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Theme.onAccent : Theme.text)
-                .lineLimit(1)
+                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4) // the device may name its own
                 .frame(maxWidth: .infinity).frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(selected ? Theme.accent : Color.clear))
