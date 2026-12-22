@@ -69,6 +69,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
         phones.panelOpened()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey() // so Tab and the arrow keys work in it
         paintBackground()
         button.highlight(true)
         // Close on a click in another app or on Escape.
