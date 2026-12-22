@@ -102,6 +102,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         item.button?.highlight(false)
+        EQDragState.shared.reset() // its screen stays loaded, so it doesn't see the panel close
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
     }

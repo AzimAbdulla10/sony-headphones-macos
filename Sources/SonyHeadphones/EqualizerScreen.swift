@@ -62,6 +62,7 @@ struct PresetChip: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .animation(.easeOut(duration: 0.15), value: selected)
     }
 }
@@ -126,6 +127,7 @@ struct EQGraph: View {
                     .accessibilityElement()
                     .accessibilityLabel("Clear Bass")
                     .accessibilityValue("\(cb) dB")
+                    .accessibilityAdjustableAction { nudge(band: nil, $0) }
                 }
 
                 // Band curve
@@ -173,13 +175,20 @@ struct EQGraph: View {
                 .gesture(editable ? DragGesture(minimumDistance: 0)
                     .onChanged { value in follow(value, count: curve.count, range: range) }
                     .onEnded { _ in commit() } : nil)
-                .onHover { inside in
-                    guard editable else { return }
-                    if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+                .onHover { inside in state.showResizeCursor(inside && editable) }
+                .onDisappear { state.reset() }
+                // VoiceOver gets one adjustable element per band, in place of the drawing.
+                .accessibilityElement(children: .ignore)
+                .accessibilityChildren {
+                    HStack(spacing: 0) {
+                        ForEach(shown.indices, id: \.self) { i in
+                            Rectangle()
+                                .accessibilityLabel(spoken(i < labels.count ? labels[i] : "\(i + 1)"))
+                                .accessibilityValue("\(shown[i]) dB")
+                                .accessibilityAdjustableAction { nudge(band: i, $0) }
+                        }
+                    }
                 }
-                .accessibilityElement()
-                .accessibilityLabel("Equalizer curve")
-                .accessibilityValue(zip(labels, shown).map { "\($0) \($1) dB" }.joined(separator: ", "))
             }
             HStack(spacing: 12) {
                 if shownClearBass != nil {
@@ -220,6 +229,24 @@ struct EQGraph: View {
         return Int(min(max(value, -CGFloat(maxLevel)), CGFloat(maxLevel)).rounded())
     }
 
+    /// One step up or down from VoiceOver; nil is Clear Bass.
+    private func nudge(band: Int?, _ direction: AccessibilityAdjustmentDirection) {
+        guard editable else { return }
+        let step = direction == .increment ? 1 : -1
+        func moved(_ v: Int) -> Int { min(max(v + step, -maxLevel), maxLevel) }
+        var levels = bands
+        if let band {
+            guard band < levels.count else { return }
+            levels[band] = moved(levels[band])
+        }
+        onCommit(levels, band == nil ? clearBass.map(moved) : clearBass)
+    }
+
+    /// "2.5k" → "2.5 kilohertz".
+    private func spoken(_ label: String) -> String {
+        label.hasSuffix("k") ? "\(label.dropLast()) kilohertz" : "\(label) hertz"
+    }
+
     private func commit() {
         if let d = draft, d != bands || draftClearBass != clearBass { onCommit(d, draftClearBass ?? clearBass) }
         draft = nil
@@ -256,4 +283,22 @@ final class EQDragState: ObservableObject {
     @Published var draggingClearBass = false
     /// The curve area's size, recorded as it lays out.
     var curveSize = CGSize(width: 220, height: 96)
+
+    private var cursorShown = false
+
+    /// Pushes and pops exactly once each, however the pointer comes and goes.
+    func showResizeCursor(_ show: Bool) {
+        guard show != cursorShown else { return }
+        cursorShown = show
+        if show { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+    }
+
+    /// The equalizer went away, perhaps mid-drag or with the pointer still over it.
+    func reset() {
+        showResizeCursor(false)
+        if draft != nil { draft = nil }
+        if draftClearBass != nil { draftClearBass = nil }
+        if dragging != nil { dragging = nil }
+        if draggingClearBass { draggingClearBass = false }
+    }
 }
