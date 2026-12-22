@@ -170,7 +170,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             ink.withAlphaComponent(0.3).setFill()
             NSBezierPath(roundedRect: track, xRadius: 1, yRadius: 1).fill()
             var fill = track
-            fill.size.width = max(thickness, track.width * Double(min(max(level, 0), 100)) / 100)
+            fill.size.width = max(thickness, track.width * CGFloat(min(max(level, 0), 100)) / 100)
             (low ? NSColor.systemOrange : ink).setFill()
             NSBezierPath(roundedRect: fill, xRadius: 1, yRadius: 1).fill()
             return true
