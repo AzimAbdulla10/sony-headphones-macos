@@ -513,6 +513,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
 
     func applyNoise() {
         pendingNoise?.cancel()
+        pendingNoise = nil
         guard let dialect, let n = features.noise else { return }
         let level = min(max(Int(ambientLevel), ambientLevels.lowerBound), ambientLevels.upperBound)
         let state = NoiseState(mode: noiseMode, focusVoice: focusVoice && hasFocusVoice, level: level)
@@ -777,7 +778,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             return
         default: break
         }
-        guard discovered else { return }
+        // The headphones report a change about half a second later. When the user has already changed
+        // the same thing again, that report is old news: the panel shows the newer choice.
+        guard discovered, !commands.overtakes(p) else { return }
         if let answer = AlertMessages.answer(to: p, dialect: dialect) {
             // "This will disconnect briefly. Continue?" and the like: yes, when it's about
             // something just changed here. Otherwise it's another app's question.
@@ -787,6 +790,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         } else if let n = features.noise, p[0] == 0x67 || p[0] == 0x69, p[1] == n.inquiredType,
                   let state = NoiseMessages.parse(p, dialect: dialect) {
             lastNoise = p
+            guard pendingNoise == nil else { return } // the level slider is still being moved
             noiseMode = noiseModes.contains(state.mode) ? state.mode : (noiseModes.first ?? .off)
             focusVoice = state.focusVoice
             // Outside ambient mode the level may read 0: keep the slider where it was.

@@ -37,6 +37,15 @@ struct CommandQueue {
         return true
     }
 
+    /// Whether a change to the setting this report is about is still on its way, so the report
+    /// shows the value from before it. Changes have a code ending in 8, reports in 7 or 9.
+    func overtakes(_ report: [UInt8]) -> Bool {
+        guard report.count >= 2, [0x07, 0x09].contains(report[0] & 0x0F) else { return false }
+        return ([inFlight].compactMap { $0 } + waiting).contains {
+            $0.isChange && $0.payload.starts(with: [report[0] & 0xF0 | 0x08, report[1]])
+        }
+    }
+
     enum Timeout: Equatable { case resend(Command), gaveUp(Command) }
 
     /// No ACK in time: send the same command again, or drop it after `maxTries`.

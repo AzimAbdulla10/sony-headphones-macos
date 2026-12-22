@@ -159,6 +159,26 @@ struct CommandQueueTests {
         let r14 = q.next()
         #expect(r14 == command(2))
     }
+
+    /// Captured from a WH-CH720N: the mode was changed twice half a second apart, and its report of
+    /// the first change (Noise Canceling) came after the second (Ambient Sound) was sent.
+    @Test func aReportOfAnEarlierChangeIsOvertaken() {
+        let report: [UInt8] = [0x69, 0x17, 0x01, 0x01, 0x00, 0x00, 0x0C]
+        var q = CommandQueue()
+        #expect(!q.overtakes(report))
+        q.add(.init(type: MDR.typeData, payload: [0x66, 0x17], isChange: false)) // only asking
+        q.add(.init(type: MDR.typeData, payload: [0x68, 0x17, 0x01, 0x01, 0x01, 0x00, 0x0C], isChange: true))
+        #expect(q.overtakes(report))
+        // Reports about anything else still count.
+        #expect(!q.overtakes([0x59, 0x00, 0x17]))
+        #expect(!q.overtakes([0x25, 0x00, 0x60, 0x00]))
+        _ = q.next()
+        _ = q.acknowledged(1)
+        _ = q.next()
+        #expect(q.overtakes(report))
+        _ = q.acknowledged(0)
+        #expect(!q.overtakes(report))
+    }
 }
 
 struct AlertTests {
