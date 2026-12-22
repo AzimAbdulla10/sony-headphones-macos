@@ -11,7 +11,10 @@ enum Snapshot {
         if args.contains("--demo-popup") {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
-            ConnectPopup.shared.show(name: "WH-CH720N", picture: nil, battery: 72, charging: false)
+            // With `low`, the low battery warning instead.
+            let low = args.contains("low")
+            ConnectPopup.shared.show(name: "WH-CH720N", picture: ModelCatalog.model(named: "WH-CH720N")?.picture(color: nil),
+                                     battery: low ? 20 : 72, charging: false, status: low ? "Battery low" : "Connected", seconds: 8)
             let end = Date().addingTimeInterval(8)
             while Date() < end {
                 if let event = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05),
@@ -115,7 +118,10 @@ enum Snapshot {
         if args.contains("popup") {
             let model = PopupModel()
             model.visible = true
-            model.battery = 72
+            model.battery = args.contains("low") ? 20 : 72
+            if args.contains("low") { model.status = "Battery low" }
+            model.name = phones.deviceName
+            model.picture = phones.pictureID
             view = AnyView(ConnectCard(model: model).background(Color(.sRGB, white: 0.85)))
         } else {
             view = AnyView(PanelView(phones: phones))
