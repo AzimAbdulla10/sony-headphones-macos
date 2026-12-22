@@ -41,7 +41,7 @@ own app supports, and shows only the controls your model has.
 - **Settings.** Auto power off, pause when taken off, DSEE and sound quality or stable
   connection, where your model has them.
 - **Multipoint.** See which devices the headphones are connected to, choose which one plays, and
-  connect another paired device. Right-click a connected device to disconnect it.
+  connect or disconnect your other devices.
 - **Keyboard shortcuts.** Change the noise mode from any app: ⌃⌥⌘1 Noise Canceling, ⌃⌥⌘2 Ambient
   Sound, ⌃⌥⌘3 Off, ⌃⌥⌘N the next one. Turn them on under **⋮ → Keyboard shortcuts**.
 - **Low battery warning** at 20% and again at 10%.

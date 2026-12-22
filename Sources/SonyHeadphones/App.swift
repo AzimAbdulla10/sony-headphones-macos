@@ -892,11 +892,7 @@ struct DevicesCard: View {
                                     .foregroundStyle(Theme.faint).frame(width: 18)
                                 Text(device.name).font(.system(size: 13.5)).foregroundStyle(Theme.secondary).lineLimit(2)
                                 Spacer(minLength: 8)
-                                if phones.features.multipoint?.canConnect == true {
-                                    Button("Connect") { phones.setConnected(device, true) }
-                                        .buttonStyle(.plain)
-                                        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
-                                }
+                                connectionButton("Connect", device, true)
                             }
                             .padding(.horizontal, 12).frame(height: 40)
                         }
@@ -906,24 +902,37 @@ struct DevicesCard: View {
         }
     }
 
+    @ViewBuilder private func connectionButton(_ title: String, _ device: PairedDevice, _ connect: Bool) -> some View {
+        if phones.features.multipoint?.canConnect == true {
+            Button(title) { phones.setConnected(device, connect) }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent)
+        }
+    }
+
     private func connectedRow(_ device: PairedDevice) -> some View {
         let playing = device.address == phones.playbackAddress
-        return Button { phones.switchPlayback(to: device) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: playing ? "speaker.wave.2.fill" : "speaker.fill").font(.system(size: 12))
-                    .foregroundStyle(playing ? Theme.accent : Theme.faint).frame(width: 18)
-                Text(device.name).font(.system(size: 13.5)).lineLimit(2).multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                if playing { Text("Playing").font(.system(size: 12.5)).foregroundStyle(Theme.accent) }
+        return HStack(spacing: 0) {
+            Button { phones.switchPlayback(to: device) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: playing ? "speaker.wave.2.fill" : "speaker.fill").font(.system(size: 12))
+                        .foregroundStyle(playing ? Theme.accent : Theme.faint).frame(width: 18)
+                    Text(device.name).font(.system(size: 13.5)).lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    if playing { Text("Playing").font(.system(size: 12.5)).foregroundStyle(Theme.secondary) }
+                }
+                .foregroundStyle(Theme.text)
+                .padding(.leading, 12).frame(height: 40)
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 12).frame(height: 40)
-            .contentShape(Rectangle())
+            .buttonStyle(RowStyle())
+            .disabled(phones.features.multipoint?.canSwitch != true)
+            .help(playing ? "Playing audio" : "Play audio from this device")
+            .accessibilityAddTraits(playing ? .isSelected : [])
+            // Not on the playing one, usually this Mac: the app would lose the headphones too.
+            if !playing { connectionButton("Disconnect", device, false) }
         }
-        .buttonStyle(RowStyle())
-        .disabled(phones.features.multipoint?.canSwitch != true)
-        .help(playing ? "Playing audio" : "Play audio from this device")
-        .accessibilityAddTraits(playing ? .isSelected : [])
+        .padding(.trailing, 12)
         .contextMenu {
             if phones.features.multipoint?.canConnect == true {
                 Button("Disconnect") { phones.setConnected(device, false) }
