@@ -307,7 +307,7 @@ struct Hero: View {
         }
         .padding(.top, 16)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 8) }
+        .overlay(alignment: .topTrailing) { SettingsMenu(phones: phones).padding(.top, 8).padding(.trailing, 8) }
     }
 }
 
@@ -478,12 +478,14 @@ struct SettingsMenu: View {
             Button("Quit") { NSApplication.shared.terminate(nil) }
         } label: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90))
-                .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
+                .font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.text)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        // The borderless menu style draws its own small, tinted icon and ignores all of this.
+        .menuStyle(.button).buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .padding(.trailing, 14)
+        .help("Options")
     }
 }
 
