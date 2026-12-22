@@ -17,15 +17,23 @@ struct CommandQueue {
     private(set) var inFlight: Command?
     private var waiting: [Command] = []
     private var tries = 0
+    /// When each setting was last changed, and whether that was right after another change to it.
+    private var changed: [[UInt8]: (at: Date, again: Bool)] = [:]
 
     mutating func add(_ command: Command) { waiting.append(command) }
 
     /// The next command to send, or nil while one is unanswered or none is waiting.
-    mutating func next() -> Command? {
+    mutating func next(at now: Date = Date()) -> Command? {
         guard inFlight == nil, !waiting.isEmpty else { return nil }
-        inFlight = waiting.removeFirst()
+        let command = waiting.removeFirst()
+        inFlight = command
         tries = 1
-        return inFlight
+        if command.isChange {
+            let setting = Array(command.payload.prefix(2))
+            let again = changed[setting].map { now.timeIntervalSince($0.at) < 1 } ?? false
+            changed[setting] = (now, again)
+        }
+        return command
     }
 
     /// An ACK carries the number the next command must have, the other one than was sent. False
@@ -37,13 +45,17 @@ struct CommandQueue {
         return true
     }
 
-    /// Whether a change to the setting this report is about is still on its way, so the report
-    /// shows the value from before it. Changes have a code ending in 8, reports in 7 or 9.
-    func overtakes(_ report: [UInt8]) -> Bool {
+    /// Whether a report is about an earlier change than the latest one to the same setting. The
+    /// headphones report a change some 0.55 s after getting it: if the user changed it again
+    /// meanwhile, the report arrives just before or after the ACK of that newer change.
+    /// Changes have a code ending in 8, reports in 7 or 9.
+    func overtakes(_ report: [UInt8], at now: Date = Date()) -> Bool {
         guard report.count >= 2, [0x07, 0x09].contains(report[0] & 0x0F) else { return false }
-        return ([inFlight].compactMap { $0 } + waiting).contains {
-            $0.isChange && $0.payload.starts(with: [report[0] & 0xF0 | 0x08, report[1]])
-        }
+        let setting = [report[0] & 0xF0 | 0x08, report[1]]
+        let unanswered = [inFlight].compactMap { $0 } + waiting
+        if unanswered.contains(where: { $0.isChange && $0.payload.starts(with: setting) }) { return true }
+        guard let latest = changed[setting] else { return false }
+        return latest.again && now.timeIntervalSince(latest.at) < 0.35
     }
 
     enum Timeout: Equatable { case resend(Command), gaveUp(Command) }

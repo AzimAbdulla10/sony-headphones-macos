@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SonyHeadphones
 
@@ -178,6 +179,23 @@ struct CommandQueueTests {
         #expect(q.overtakes(report))
         _ = q.acknowledged(0)
         #expect(!q.overtakes(report))
+    }
+
+    /// Timed on a WH-CH720N: with 0.47 s between two changes, its report of the first one came
+    /// 0.09 s after the second one, and after that one's ACK.
+    @Test func aLateReportIsOvertakenAfterTheAckToo() {
+        let report: [UInt8] = [0x69, 0x17, 0x01, 0x01, 0x01, 0x00, 0x0C]
+        let start = Date()
+        var q = CommandQueue()
+        q.add(.init(type: MDR.typeData, payload: [0x68, 0x17, 0x01, 0x01, 0x01, 0x00, 0x0C], isChange: true))
+        _ = q.next(at: start)
+        _ = q.acknowledged(1)
+        #expect(!q.overtakes(report, at: start + 0.1)) // a change on its own: every report counts
+        q.add(.init(type: MDR.typeData, payload: [0x68, 0x17, 0x01, 0x00, 0x00, 0x00, 0x0C], isChange: true))
+        _ = q.next(at: start + 0.47)
+        _ = q.acknowledged(0)
+        #expect(q.overtakes(report, at: start + 0.56))
+        #expect(!q.overtakes(report, at: start + 1.03)) // about the second change
     }
 }
 

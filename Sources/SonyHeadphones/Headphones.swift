@@ -778,9 +778,10 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             return
         default: break
         }
-        // The headphones report a change about half a second later. When the user has already changed
-        // the same thing again, that report is old news: the panel shows the newer choice.
-        guard discovered, !commands.overtakes(p) else { return }
+        guard discovered else { return }
+        // Old news when the user has already changed the same thing again: the panel keeps showing
+        // the newer choice.
+        guard !commands.overtakes(p) else { readAgain(p); return }
         if let answer = AlertMessages.answer(to: p, dialect: dialect) {
             // "This will disconnect briefly. Continue?" and the like: yes, when it's about
             // something just changed here. Otherwise it's another app's question.
@@ -828,6 +829,15 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             connectionModes = modes
         }
     }
+
+    /// Asks for the setting a skipped report was about, once the user has stopped changing it.
+    private func readAgain(_ report: [UInt8]) {
+        pendingRead?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.send([report[0] & 0xF0 | 0x06, report[1]]) }
+        pendingRead = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+    private var pendingRead: DispatchWorkItem?
 
     private func updateBands() {
         guard !eqRaw.isEmpty else { return }
