@@ -714,7 +714,7 @@ struct AmbientScreen: View {
                     Spacer(minLength: 8)
                     Toggle("Focus on Voice", isOn: Binding(get: { phones.focusVoice },
                                                            set: { phones.focusVoice = $0; phones.applyNoise() }))
-                        .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                        .toggleStyle(SwitchStyle())
                 }
                 .padding(.horizontal, 12).frame(height: 40)
                 }
@@ -815,7 +815,7 @@ struct SettingsScreen: View {
     /// A switch that waits for the device's value before it can be used.
     private func toggle(_ label: String, _ value: Bool?, _ set: @escaping (Bool) -> Void) -> some View {
         Toggle(label, isOn: Binding(get: { value ?? false }, set: set))
-            .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            .toggleStyle(SwitchStyle())
             .disabled(value == nil)
     }
 }
@@ -950,6 +950,27 @@ struct LogCard: View {
 struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background(Color.white.opacity(configuration.isPressed ? 0.06 : 0))
+    }
+}
+
+/// A switch in the app's own colors, like the mode switch. macOS darkens the accent on its own
+/// controls, and turns them gray whenever the panel isn't the active window.
+struct SwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            Capsule().fill(on ? Theme.accent : Theme.card)
+                .frame(width: 32, height: 19)
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle().fill(on ? Theme.onAccent : Theme.secondary).padding(3)
+                }
+                .animation(.easeOut(duration: 0.15), value: on)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
     }
 }
 
