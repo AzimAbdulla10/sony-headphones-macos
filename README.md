@@ -130,6 +130,9 @@ Click the headphones icon in the menu bar to open the panel.
   - **Refresh**: read battery, noise control and equalizer from the headphones again
   - **Show protocol log**: for troubleshooting (see below)
   - **Show popup when connected**: turn the connection notification on or off
+  - **Warn when battery is low**: turn the warnings at 20% and 10% on or off
+  - **Keyboard shortcuts**: turn them on, and see which keys do what
+  - **Check for updates daily**: whether to look for a newer version
   - **Open at Login**: start the app when you log in to your Mac
   - **Connect to headphones** / **Disconnect from headphones**
   - **Quit**
