@@ -205,15 +205,31 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
                                                     selector: #selector(deviceConnected(_:device:))) as Any)
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.willSleep() }
+            // At once rather than in a Task, which may not run before the Mac is asleep.
+            MainActor.assumeIsolated { self?.willSleep() }
         })
         observers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.didWake() }
+            MainActor.assumeIsolated { self?.didWake() }
         })
+        // Bluetooth switched on or off: show it now, not at the next periodic check.
+        for name in [NSNotification.Name.IOBluetoothHostControllerPoweredOn, .IOBluetoothHostControllerPoweredOff] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.bluetoothPowerChanged() }
+            })
+        }
         // Self-heal: keep trying while the headphones are connected to the Mac but the app isn't.
         observers.append(Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.autoAttach(reason: "periodic check") }
         })
+    }
+
+    private func bluetoothPowerChanged() {
+        if case .bluetoothOff = lookup() {
+            if link == .connected || link == .connecting { drop() }
+            link = .bluetoothOff
+        } else {
+            autoAttach(reason: "Bluetooth turned on")
+        }
     }
 
     /// The Connect button: also brings up the headphones' Bluetooth connection if needed.
