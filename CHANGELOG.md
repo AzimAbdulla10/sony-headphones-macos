@@ -43,6 +43,7 @@ Fixed:
   LinkBuds S.
 - A product picture that couldn't be downloaded is tried again.
 - Switching Bluetooth on or off shows at once.
+- Building the app yourself works with Apple's older tools too (tested from Swift 6.0).
 
 ## 1.4 (18 December 2026)
 
