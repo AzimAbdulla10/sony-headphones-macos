@@ -785,8 +785,8 @@ struct SettingsScreen: View {
                                 if f.connectionMode != nil { RowDivider() }
                             }
                             if f.connectionMode != nil {
-                                SettingRow(icon: "antenna.radiowaves.left.and.right", title: "Prioritise") {
-                                    Picker("Prioritise", selection: Binding(
+                                SettingRow(icon: "antenna.radiowaves.left.and.right", title: "Prioritize") {
+                                    Picker("Prioritize", selection: Binding(
                                         get: { phones.connectionMode ?? ConnectionModeMessages.soundQuality },
                                         set: { phones.setConnectionMode($0) })) {
                                         ForEach(phones.connectionModes, id: \.self) { mode in
