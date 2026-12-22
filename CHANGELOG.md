@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5 (not released yet)
+
+New:
+
+- Keyboard shortcuts for the noise modes that work in any app: Control-Option-Command with 1, 2
+  or 3 for a mode, or N for the next one. Turn them on under ⋮ → Keyboard shortcuts.
+- A warning when the battery reaches 20%, and again at 10%.
+- The panel says when a newer version is out, and offers once to open the app at login.
+- VoiceOver says which noise mode, preset and playing device are selected, and can adjust the
+  equalizer.
+
+Fixed:
+
+- Commands are numbered the way the headphones expect. Models stricter than the WH-CH720N may
+  have ignored changes before.
+- A command the headphones don't confirm is sent again. If a change still doesn't get through,
+  the panel goes back to showing what is really set.
+- Unknown models and speakers are no longer taken for another model: LinkBuds Speaker showed as
+  LinkBuds S.
+- A product picture that couldn't be downloaded is tried again.
+- Switching Bluetooth on or off shows at once.
+
 ## 1.4 (18 December 2026)
 
 - Set the equalizer by hand: drag each band, and Clear Bass, up or down on the curve. The curve
