@@ -13,6 +13,8 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
     private var host: NSHostingController<PanelView>!
     private var changes: AnyCancellable?
     private var monitors: [Any] = []
+    /// The app the user was in, which gets the keyboard back when the panel closes.
+    private var previousApp: NSRunningApplication?
 
     init(phones: Headphones) {
         self.phones = phones
@@ -62,11 +64,12 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
         stage.orderOut(nil)
     }
 
-    @objc private func toggle() { popover.isShown ? close() : open() }
+    @objc private func toggle() { popover.isShown ? closeAndReturn() : open() }
 
     func open() {
         guard let button = item.button, !popover.isShown else { return }
         phones.panelOpened()
+        if !NSApp.isActive { previousApp = NSWorkspace.shared.frontmostApplication }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey() // so Tab and the arrow keys work in it
@@ -79,7 +82,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             },
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard event.keyCode == 53 else { return event } // Escape
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated { self?.closeAndReturn() }
                 return nil
             },
         ].compactMap { $0 }
@@ -87,6 +90,12 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
 
     func close() {
         if popover.isShown { popover.performClose(nil) }
+    }
+
+    /// Closes the panel and gives the keyboard back to the app the user was in.
+    private func closeAndReturn() {
+        close()
+        if NSApp.isActive { previousApp?.activate(options: []) }
     }
 
     private func resize(to height: CGFloat) {
