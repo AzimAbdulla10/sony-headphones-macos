@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+
+# A newer push replaces the run it overtakes.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Apple silicon, os: macos-15 }
+          - { name: Intel, os: macos-15-intel }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions
+        run: uname -m && sw_vers -productVersion && swift --version
+      - name: Tests
+        run: swift test
+      - name: Build the app
+        run: ./scripts/build-app.sh
+      - name: Run it
+        # Draws each screen without Bluetooth, so this chip really runs the app.
+        run: |
+          app="build/Sony Headphone Control.app/Contents/MacOS/SonyHeadphones"
+          file "$app"
+          for screen in "" eq ambient devices settings popup; do
+            "$app" --snapshot "screen-${screen:-main}.png" $screen
+            test -s "screen-${screen:-main}.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.os }}
+          path: screen-*.png
+          retention-days: 7
