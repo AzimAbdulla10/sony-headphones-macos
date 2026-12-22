@@ -461,6 +461,7 @@ struct ModeSwitch: View {
                     .buttonStyle(.plain)
                     .help(mode.sonyName)
                     .accessibilityLabel(mode.sonyName)
+                    .accessibilityAddTraits(mode == phones.noiseMode ? .isSelected : [])
                 }
             }
         }
@@ -826,6 +827,7 @@ struct DevicesCard: View {
         .buttonStyle(RowStyle())
         .disabled(phones.features.multipoint?.canSwitch != true)
         .help(playing ? "Playing audio" : "Play audio from this device")
+        .accessibilityAddTraits(playing ? .isSelected : [])
         .contextMenu {
             if phones.features.multipoint?.canConnect == true {
                 Button("Disconnect") { phones.setConnected(device, false) }
