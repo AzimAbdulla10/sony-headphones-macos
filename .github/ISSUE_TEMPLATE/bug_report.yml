@@ -28,5 +28,5 @@ body:
     id: log
     attributes:
       label: Protocol log
-      description: In the panel choose ⋮ → Show protocol log, reproduce the problem, click Copy above the log and paste it here. Names and addresses of your other devices are left out (before 1.5 they aren't, so check first).
+      description: In the panel choose ⋮ → Show protocol log, reproduce the problem, click Copy above the log and paste it here. The names you gave your devices, and their addresses, are left out (before 1.5 they aren't, so check first).
       render: text

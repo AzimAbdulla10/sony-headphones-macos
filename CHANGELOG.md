@@ -24,7 +24,8 @@ Changed:
 - The menu bar icon keeps its width when the noise mode changes, so nothing beside it shifts.
 - The panel works without a mouse: with macOS's Keyboard navigation on, Tab, Space and the arrow
   keys reach every row, button and switch.
-- The protocol log has a Copy button, and leaves out the names and addresses of your other devices.
+- The protocol log has a Copy button, and leaves out the names you gave your devices and their
+  addresses.
 
 Fixed:
 
