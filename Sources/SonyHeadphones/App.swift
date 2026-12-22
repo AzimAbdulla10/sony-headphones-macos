@@ -453,10 +453,19 @@ struct SettingsMenu: View {
 
     var body: some View {
         Menu {
-            Button("Refresh") { phones.refresh() }.disabled(!phones.connected)
-            Toggle("Show protocol log", isOn: $phones.showLog)
+            if phones.connected {
+                Button("Refresh") { phones.refresh() }
+                Button("Disconnect from headphones") { phones.disconnect() }
+            } else {
+                Button("Connect to headphones") { phones.connect() }.disabled(phones.link == .connecting)
+            }
+            Divider()
             Toggle("Show popup when connected", isOn: $prefs.connectPopup)
             Toggle("Warn when battery is low", isOn: $prefs.lowBatteryAlert)
+            if LoginItem.available {
+                Toggle("Open at login", isOn: $prefs.openAtLogin)
+            }
+            Toggle("Check for updates daily", isOn: $prefs.checkForUpdates)
             Menu("Keyboard shortcuts") {
                 Toggle("Use shortcuts in any app", isOn: $prefs.shortcuts)
                 Divider()
@@ -466,15 +475,11 @@ struct SettingsMenu: View {
                         .disabled(!phones.connected)
                 }
             }
-            if LoginItem.available {
-                Toggle("Open at Login", isOn: $prefs.openAtLogin)
-            }
-            Toggle("Check for updates daily", isOn: $prefs.checkForUpdates)
             Divider()
-            if phones.connected {
-                Button("Disconnect from headphones") { phones.disconnect() }
-            } else {
-                Button("Connect to headphones") { phones.connect() }
+            Toggle("Show protocol log", isOn: $phones.showLog)
+            // For problem reports, which ask for it. `swift run` has none.
+            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                Text("Version \(version)")
             }
             Divider()
             Button("Quit") { NSApplication.shared.terminate(nil) }
