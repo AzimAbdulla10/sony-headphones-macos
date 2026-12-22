@@ -133,7 +133,7 @@ struct EQGraph: View {
                 // Band curve
                 GeometryReader { g in
                     let w = g.size.width, h = g.size.height
-                    let x = { (i: Int) in 8 + (w - 16) * CGFloat(i) / CGFloat(curve.count - 1) }
+                    let x = { (i: Int) in Self.x(i, of: curve.count, width: w) }
                     Canvas { ctx, _ in
                         func y(_ v: Int) -> CGFloat { h / 2 - min(max(CGFloat(v) / range, -1), 1) * (h / 2 - 6) }
                         for v in [Int(range), 0, -Int(range)] {
@@ -194,16 +194,22 @@ struct EQGraph: View {
                 if shownClearBass != nil {
                     Text("Clear\nBass").font(.system(size: 9)).multilineTextAlignment(.center).frame(width: 34)
                 }
-                HStack(spacing: 0) {
+                GeometryReader { g in
                     ForEach(labels.indices, id: \.self) { i in
                         Text(labels[i]).font(.system(size: labels.count > 6 ? 8.5 : 10)).fixedSize()
                             .foregroundStyle(i == dragging ? Theme.text : Theme.secondary)
-                        if i < labels.count - 1 { Spacer(minLength: 0) }
+                            .position(x: Self.x(i, of: labels.count, width: g.size.width), y: g.size.height / 2)
                     }
                 }
+                .frame(height: 13)
             }
             .foregroundStyle(Theme.secondary)
         }
+    }
+
+    /// Where a band's point and label go: evenly across the curve area, with 8 pt margins.
+    private static func x(_ band: Int, of count: Int, width: CGFloat) -> CGFloat {
+        8 + (width - 16) * CGFloat(band) / CGFloat(max(count - 1, 1))
     }
 
     /// Picks the band nearest the pointer when a drag starts, then follows the pointer up and down.
@@ -255,7 +261,7 @@ struct EQGraph: View {
         draggingClearBass = false
     }
 
-    private func signed(_ v: Int) -> String { v > 0 ? "+\(v)" : "\(v)" }
+    private func signed(_ v: Int) -> String { v > 0 ? "+\(v)" : v < 0 ? "−\(-v)" : "0" }
 
     /// Catmull-Rom spline through the points, as cubic Béziers.
     private func smoothPath(_ p: [CGPoint]) -> Path {
