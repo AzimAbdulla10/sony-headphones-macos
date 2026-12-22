@@ -103,6 +103,7 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         item.button?.highlight(false)
         EQDragState.shared.reset() // its screen stays loaded, so it doesn't see the panel close
+        phones.page = .main // the next click shows the battery and mode, whichever screen was open
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
     }
