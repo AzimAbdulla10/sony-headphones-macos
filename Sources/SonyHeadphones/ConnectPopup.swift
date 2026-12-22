@@ -20,15 +20,14 @@ final class ConnectPopup {
         model.form = form
         model.battery = battery
         model.charging = charging
-        // Already up: only the text changes.
-        if model.visible { scheduleDismiss(after: seconds); return }
 
+        // A new view each time, also when it's already up, so the window can be sized to the text.
         let panel = self.panel ?? makePanel()
         self.panel = panel
         let host = PopupHostingView(rootView: ConnectCard(model: model, onTap: { [weak self] in self?.hide() }))
         host.onHover = { [weak self] inside in self?.hover(inside) }
         panel.contentView = host
-        place(panel)
+        place(panel, size: host.fittingSize)
         panel.orderFrontRegardless()
 
         // In in about 300 ms, out in 150: quick, and quicker to leave than to arrive.
@@ -61,8 +60,7 @@ final class ConnectPopup {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: ConnectCard.windowSize),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isOpaque = false
@@ -74,12 +72,11 @@ final class ConnectPopup {
     }
 
     /// Bottom center of the screen the pointer is on, above the Dock.
-    private func place(_ panel: NSPanel) {
+    private func place(_ panel: NSPanel, size: NSSize) {
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main
         else { return }
         let area = screen.visibleFrame
-        let size = ConnectCard.windowSize
         panel.setFrame(NSRect(x: area.midX - size.width / 2, y: area.minY + 12,
                               width: size.width, height: size.height), display: true)
     }
@@ -96,10 +93,9 @@ final class PopupModel: ObservableObject {
     @Published var charging = false
 }
 
-/// A slim pill with the headphones, "Connected" and the battery.
+/// A slim pill with the headphones, "Connected" and the battery. It grows with a long name.
 struct ConnectCard: View {
     static let shadowRoom: CGFloat = 24
-    static let windowSize = NSSize(width: 300 + 2 * shadowRoom, height: 64 + 2 * shadowRoom)
 
     @ObservedObject var model: PopupModel
     var onTap: () -> Void = {}
@@ -110,9 +106,10 @@ struct ConnectCard: View {
                 .frame(width: 56, height: 52)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(model.name).font(.system(size: 14, weight: .semibold))
                 Text(model.status).font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }
+            .lineLimit(1)
             Spacer(minLength: 0)
             if let b = model.battery {
                 // Orange when low, like the bar in the menu bar.
@@ -127,7 +124,7 @@ struct ConnectCard: View {
         }
         .foregroundStyle(Theme.text)
         .padding(.leading, 16).padding(.trailing, 18)
-        .frame(width: 300, height: 64)
+        .frame(minWidth: 300, maxWidth: 420).frame(height: 64)
         .background(
             Capsule().fill(Theme.raised)
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
