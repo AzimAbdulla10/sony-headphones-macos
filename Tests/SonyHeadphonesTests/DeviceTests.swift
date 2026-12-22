@@ -394,3 +394,20 @@ struct SettingsTests {
         #expect(ConnectionModeMessages.parse([0xE7, 0x01, 0x01], type: 0x00, dialect: .v2) == nil)
     }
 }
+
+struct LowBatteryTests {
+    private func warnings(_ readings: [(Int, Bool)]) -> [Bool] {
+        var watch = LowBatteryWatch()
+        return readings.map { watch.warns(level: $0.0, charging: $0.1) }
+    }
+
+    @Test func warnsOnceAtEachThreshold() {
+        #expect(warnings([(60, false), (20, false), (19, false), (21, false), (18, false), (10, false), (5, false)])
+            == [false, true, false, false, false, true, false])
+    }
+
+    @Test func startsOverAfterCharging() {
+        #expect(warnings([(15, false), (15, true), (15, false)]) == [true, false, true])
+        #expect(warnings([(8, false), (9, false), (90, false), (20, false)]) == [true, false, false, true])
+    }
+}

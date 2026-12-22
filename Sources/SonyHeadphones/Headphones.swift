@@ -159,6 +159,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private var sleeping = false
     /// Show the popup when this connection attempt's first battery reading arrives.
     private var popupPending = false
+    private var lowBattery = LowBatteryWatch()
     private var reconnectAfterWake = false
     private var observers: [Any] = []
 
@@ -190,6 +191,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         defaults.set(address, forKey: Saved.address)
         defaults.removeObject(forKey: Saved.color)
         let name = dev.name ?? "Headphones"
+        lowBattery = LowBatteryWatch()
         model = ModelCatalog.model(named: name)
         deviceName = model?.name.replacingOccurrences(of: " series", with: "") ?? name
         color = nil
@@ -823,11 +825,19 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
             battery = levels.map(\.level).min()
             charging = !levels.isEmpty && levels.allSatisfy(\.charging)
         }
-        if popupPending, let battery {
-            popupPending = false
-            ConnectPopup.shared.show(name: deviceName, picture: pictureID, form: model?.form ?? .headphones,
-                                     battery: battery, charging: charging)
+        guard let battery else { return }
+        let low = lowBattery.warns(level: battery, charging: charging)
+        if popupPending, Prefs.shared.connectPopup {
+            showPopup(low ? "Connected, battery low" : "Connected")
+        } else if low, Prefs.shared.lowBatteryAlert {
+            showPopup("Battery low", seconds: 8)
         }
+        popupPending = false
+    }
+
+    private func showPopup(_ status: String, seconds: Double = 4.5) {
+        ConnectPopup.shared.show(name: deviceName, picture: pictureID, form: model?.form ?? .headphones,
+                                 battery: battery, charging: charging, status: status, seconds: seconds)
     }
 
     /// The picture of this model in its colour, on Sony's image server.

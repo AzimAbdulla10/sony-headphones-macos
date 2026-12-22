@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A card that slides up at the bottom of the screen when the headphones connect,
+/// A card that slides up at the bottom of the screen when the headphones connect or run low,
 /// with their battery. Goes away by itself, stays while the pointer is on it, and
 /// closes when clicked.
 @MainActor
@@ -12,14 +12,16 @@ final class ConnectPopup {
     private var panel: NSPanel?
     private var dismissWork: DispatchWorkItem?
 
-    func show(name: String, picture: String?, form: ModelCatalog.FormFactor = .headphones, battery: Int?, charging: Bool) {
-        guard Prefs.shared.connectPopup else { return }
+    func show(name: String, picture: String?, form: ModelCatalog.FormFactor = .headphones, battery: Int?, charging: Bool,
+              status: String = "Connected", seconds: Double = 4.5) {
         model.name = name
+        model.status = status
         model.picture = picture
         model.form = form
         model.battery = battery
         model.charging = charging
-        model.visible = false
+        // Already up: only the text changes.
+        if model.visible { scheduleDismiss(after: seconds); return }
 
         let panel = self.panel ?? makePanel()
         self.panel = panel
@@ -33,7 +35,7 @@ final class ConnectPopup {
         DispatchQueue.main.async {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { self.model.visible = true }
         }
-        scheduleDismiss(after: 4.5)
+        scheduleDismiss(after: seconds)
     }
 
     private func hide() {
@@ -87,6 +89,7 @@ final class ConnectPopup {
 final class PopupModel: ObservableObject {
     @Published var visible = false
     @Published var name = "Headphones"
+    @Published var status = "Connected"
     @Published var picture: String?
     @Published var form: ModelCatalog.FormFactor = .headphones
     @Published var battery: Int?
@@ -108,7 +111,7 @@ struct ConnectCard: View {
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                Text("Connected").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                Text(model.status).font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)
             if let b = model.battery {
@@ -162,6 +165,10 @@ final class Prefs: ObservableObject {
 
     @Published var connectPopup = UserDefaults.standard.object(forKey: "connectPopupEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(connectPopup, forKey: "connectPopupEnabled") }
+    }
+
+    @Published var lowBatteryAlert = UserDefaults.standard.object(forKey: "lowBatteryAlert") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(lowBatteryAlert, forKey: "lowBatteryAlert") }
     }
 
     @Published var openAtLogin = LoginItem.available && LoginItem.enabled {

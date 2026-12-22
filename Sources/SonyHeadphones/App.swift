@@ -398,6 +398,7 @@ struct SettingsMenu: View {
             Button("Refresh") { phones.refresh() }.disabled(!phones.connected)
             Toggle("Show protocol log", isOn: $phones.showLog)
             Toggle("Show popup when connected", isOn: $prefs.connectPopup)
+            Toggle("Warn when battery is low", isOn: $prefs.lowBatteryAlert)
             if LoginItem.available {
                 Toggle("Open at Login", isOn: $prefs.openAtLogin)
             }
