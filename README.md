@@ -163,8 +163,7 @@ devices, so check it first.
 ## Privacy
 
 The app talks to your headphones over Bluetooth. It makes two kinds of network request. The first
-is for your model's
-picture: the first time a model and colour connects, it downloads that picture from Sony's image
+is for your model's picture: the first time a model and colour connects, it downloads that picture from Sony's image
 server (the same one Sony's app uses) and keeps it in `~/Library/Caches`. The request reveals
 your IP address and which picture is wanted; nothing else about you or your devices is sent.
 
