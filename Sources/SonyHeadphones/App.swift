@@ -692,15 +692,13 @@ struct AmbientScreen: View {
                     HStack(spacing: 10) {
                         Glyph(kind: .ambient, color: Theme.text).frame(width: 18, height: 18)
                         Text("Level").font(.system(size: 13.5))
-                        // Rounded by hand rather than with step:, which would draw a tick mark per step.
-                        Slider(value: Binding(get: { min(max(phones.ambientLevel, range.lowerBound), range.upperBound) },
-                                              set: { value in
-                            let level = value.rounded()
-                            guard level != phones.ambientLevel else { return }
-                            phones.ambientLevel = level
-                            phones.applyNoiseSoon()
-                        }), in: range)
-                        .controlSize(.small)
+                        LevelSlider(title: "Level", level: Binding(
+                            get: { min(max(phones.ambientLevel, range.lowerBound), range.upperBound) },
+                            set: { level in
+                                guard level != phones.ambientLevel else { return }
+                                phones.ambientLevel = level
+                                phones.applyNoiseSoon()
+                            }), range: range)
                         Text("\(Int(phones.ambientLevel))").font(.system(size: 12.5).monospacedDigit())
                             .foregroundStyle(Theme.secondary).frame(width: 20, alignment: .trailing)
                     }
@@ -971,6 +969,52 @@ struct SwitchStyle: ToggleStyle {
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }
+    }
+}
+
+/// A slider over whole numbers in the app's own colors, like SwitchStyle.
+struct LevelSlider: View {
+    let title: String
+    @Binding var level: Double
+    let range: ClosedRange<Double>
+    private let knob: CGFloat = 16
+
+    var body: some View {
+        GeometryReader { g in
+            let travel = max(g.size.width - knob, 1)
+            let x = travel * CGFloat((level - range.lowerBound) / (range.upperBound - range.lowerBound))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.card).frame(height: 4)
+                Capsule().fill(Theme.accent).frame(width: x + knob / 2, height: 4)
+                Circle().fill(Theme.accent).frame(width: knob, height: knob).offset(x: x)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                set(range.lowerBound + Double((drag.location.x - knob / 2) / travel) * (range.upperBound - range.lowerBound))
+            })
+        }
+        .frame(height: 24)
+        .focusableByKeyboard()
+        .onMoveCommand { direction in
+            switch direction {
+            case .right, .up: set(level + 1)
+            case .left, .down: set(level - 1)
+            @unknown default: break
+            }
+        }
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { level }, set: { set($0) }), in: range, step: 1) { Text(title) }
+        }
+    }
+
+    private func set(_ value: Double) { level = min(max(value.rounded(), range.lowerBound), range.upperBound) }
+}
+
+private extension View {
+    /// Can be reached with Tab when macOS's Keyboard navigation is on, like macOS's own controls.
+    @ViewBuilder func focusableByKeyboard() -> some View {
+        if #available(macOS 14, *) { focusable(interactions: .activate) } else { focusable() }
     }
 }
 
