@@ -81,7 +81,7 @@ struct BatteryGlyph: View {
             let inner = body.insetBy(dx: 2.5, dy: 2.5)
             let fillW = max(1.5, inner.width * CGFloat(min(max(level, 0), 100)) / 100)
             ctx.fill(Path(CGRect(x: inner.maxX - fillW, y: inner.minY, width: fillW, height: inner.height)),
-                     with: .color(level <= 15 ? .orange : color))
+                     with: .color(level <= 20 ? .orange : color))
         }
     }
 }

@@ -115,11 +115,14 @@ struct ConnectCard: View {
             }
             Spacer(minLength: 0)
             if let b = model.battery {
+                // Orange when low, like the bar in the menu bar.
+                let color = b <= 20 && !model.charging ? Color.orange : Theme.text
                 HStack(spacing: 6) {
-                    BatteryGlyph(level: b, color: Theme.text).frame(width: 22, height: 11)
+                    BatteryGlyph(level: b, color: color).frame(width: 22, height: 11)
                     Text("\(b)%").font(.system(size: 13, weight: .medium))
                     if model.charging { Image(systemName: "bolt.fill").font(.caption) }
                 }
+                .foregroundStyle(color)
             }
         }
         .foregroundStyle(Theme.text)
