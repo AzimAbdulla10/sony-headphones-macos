@@ -669,7 +669,6 @@ struct PairedDevice: Identifiable, Equatable {
 /// Automatic power off. v2 keeps it with the power commands (0x20…0x29), v1 with the system
 /// commands (0xF0…0xFD). Values: a time, "when taken off" or off; the device lists the ones it has.
 enum AutoPowerOffMessages {
-    static let off: UInt8 = 0x11
     static let whenTakenOff: UInt8 = 0x10
     /// Display order: off, when taken off, then shortest to longest.
     static let order: [UInt8] = [0x11, 0x10, 0x00, 0x04, 0x01, 0x02, 0x03]
