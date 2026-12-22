@@ -95,6 +95,11 @@ enum Snapshot {
         if args.contains("ambient") { phones.page = .ambient }
         if args.contains("update") { Updates.shared.available = "9.9" }
         if args.contains("devices") { phones.page = .devices }
+        if args.contains("log") {
+            phones.showLog = true
+            phones.log = ["Found WH-CH720N, connected=true", "Opening RFCOMM channel 9", "→ 00 00", "← 01 00 03 02 01 00 10 00 00",
+                          "→ 68 17 01 01 01 00 0C", "← 69 17 01 01 01 00 0C", "←2 39 00 02 [17 hidden] 01 06 [23 hidden] 02 05 [5 hidden] 01"]
+        }
         if args.contains("settings") {
             phones.page = .settings
             phones.features.autoPowerOff = 0x04

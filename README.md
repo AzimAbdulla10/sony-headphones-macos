@@ -158,8 +158,8 @@ headphones off and on, then try again.
 2.7.1) ignores the timed options; **Off** and **When taken off** work.
 
 **A setting doesn't change.** Choose **⋮ → Show protocol log** to see the messages the app sends
-and receives. Please include it when you report a problem; it can contain the names of your
-devices, so check it first.
+and receives. Please include it when you report a problem: click **Copy** above it. The names and
+addresses of your other devices are left out.
 
 ## Privacy
 

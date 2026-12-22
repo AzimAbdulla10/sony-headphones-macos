@@ -194,37 +194,6 @@ struct NoticeRow: View {
     }
 }
 
-/// Dark rounded card with a title and an optional chevron, like the Sony app's shortcuts.
-struct SonyCard<Content: View>: View {
-    let title: String
-    var chevron = false
-    /// When set, the title row is a button that opens a detail screen.
-    var open: (() -> Void)? = nil
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            let header = HStack {
-                Text(title).font(.system(size: 14)).foregroundStyle(Theme.text)
-                Spacer()
-                if chevron || open != nil {
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
-                }
-            }
-            if let open {
-                Button(action: open) { header.contentShape(Rectangle()) }.buttonStyle(.plain)
-            } else {
-                header
-            }
-            content
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
 /// Title bar with a back arrow, for the detail screens.
 struct ScreenHeader: View {
     let title: String
@@ -945,16 +914,32 @@ struct DevicesCard: View {
 
 struct LogCard: View {
     let log: [String]
+    @StateObject private var copy = Copy()
+    private final class Copy: ObservableObject { @Published var done = false }
 
     var body: some View {
-        SonyCard(title: "Protocol log") {
-            ScrollView {
-                Text(log.joined(separator: "\n"))
-                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                SectionLabel(text: "Protocol log")
+                Button(copy.done ? "Copied" : "Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(log.joined(separator: "\n"), forType: .string)
+                    copy.done = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copy.done = false }
+                }
+                .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.accent)
+                .padding(.trailing, 12).padding(.bottom, 6)
             }
-            .frame(height: 120)
+            RowGroup {
+                ScrollView {
+                    Text(log.joined(separator: "\n"))
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+                .frame(height: 140)
+            }
         }
     }
 }
