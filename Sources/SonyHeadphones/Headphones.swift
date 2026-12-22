@@ -301,7 +301,8 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         link = .connecting
         attempt = 0
         popupPending = popup
-        appendLog("Found \(dev.name ?? "?"), connected=\(dev.isConnected())")
+        // Not its Bluetooth name, which often has the owner's name in it: the log goes into bug reports.
+        appendLog("Found \(model?.name ?? "an unknown model"), connected=\(dev.isConnected())")
         if dev.isConnected() {
             openService(dev)
         } else {
