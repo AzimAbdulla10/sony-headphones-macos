@@ -42,6 +42,9 @@ own app supports, and shows only the controls your model has.
   connection, where your model has them.
 - **Multipoint.** See which devices the headphones are connected to, choose which one plays, and
   connect another paired device. Right-click a connected device to disconnect it.
+- **Keyboard shortcuts.** Change the noise mode from any app: ⌃⌥⌘1 Noise Canceling, ⌃⌥⌘2 Ambient
+  Sound, ⌃⌥⌘3 Off, ⌃⌥⌘N the next one. Turn them on under **⋮ → Keyboard shortcuts**.
+- **Low battery warning** at 20% and again at 10%.
 - **Connects by itself.** Whenever the headphones connect to your Mac, including after sleep or a
   dropout, the app connects to them too. A small notification at the bottom of the screen shows
   the battery when they do.
