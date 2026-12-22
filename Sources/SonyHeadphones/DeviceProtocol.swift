@@ -662,6 +662,21 @@ struct PairedDevice: Identifiable, Equatable {
         }
         return (out, i < p.count ? p[i] : nil)
     }
+
+    /// Hex for the log, which people share when they report a problem. The device-list messages
+    /// (0x37 to 0x3D) hold the names and addresses of the user's other devices: only how long.
+    static func logText(_ p: [UInt8]) -> String {
+        let hides = p.first.map { (0x37...0x3D).contains($0) } ?? false
+        var out: [String] = []
+        var hidden = 0
+        for (i, byte) in p.enumerated() {
+            let isText = hides && i > 0 && byte >= 0x20
+            if isText { hidden += 1 }
+            if hidden > 0, !isText || i == p.count - 1 { out.append("[\(hidden) hidden]"); hidden = 0 }
+            if !isText { out.append(String(format: "%02X", byte)) }
+        }
+        return out.joined(separator: " ")
+    }
 }
 
 // MARK: - Settings: auto power off, pause when taken off, DSEE, connection quality

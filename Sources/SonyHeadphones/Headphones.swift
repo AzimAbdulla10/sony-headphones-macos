@@ -301,7 +301,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         link = .connecting
         attempt = 0
         popupPending = popup
-        appendLog("Found \(dev.name ?? "?") \(dev.addressString ?? ""), connected=\(dev.isConnected())")
+        appendLog("Found \(dev.name ?? "?"), connected=\(dev.isConnected())")
         if dev.isConnected() {
             openService(dev)
         } else {
@@ -567,7 +567,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private func transmit(_ command: CommandQueue.Command) {
         guard let channel else { return }
         var bytes = MDR.encode(type: command.type, seq: commands.seq, payload: command.payload)
-        appendLog((command.type == MDR.typeData2 ? "→2 " : "→ ") + hex(command.payload))
+        logMessage("→", type: command.type, command.payload)
         sentCount &+= 1
         let sent = sentCount
         guard write(&bytes, on: channel) else { return }
@@ -738,7 +738,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
         }
         ack(frame.seq)
         let p = frame.payload
-        appendLog((frame.type == MDR.typeData2 ? "←2 " : "← ") + hex(p))
+        logMessage("←", type: frame.type, p)
         guard p.count >= 2 else { return }
         // Until the protocol is known, only its reply means anything (some devices send other
         // notifications first).
@@ -908,13 +908,17 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SonyHeadphones", category: "bluetooth")
 
     private func appendLog(_ line: String) {
-        // Lines can hold device names and addresses: private in the system log.
+        // A name the user gave the headphones is personal: private in the system log.
         Self.logger.info("\(line, privacy: .private)")
         log.append(line)
         if log.count > 200 { log.removeFirst(log.count - 200) }
     }
 
-    private func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02X", $0) }.joined(separator: " ") }
+    private func logMessage(_ arrow: String, type: UInt8, _ payload: [UInt8]) {
+        // Only table 2 has other devices' names in it.
+        if type == MDR.typeData2 { appendLog(arrow + "2 " + PairedDevice.logText(payload)); return }
+        appendLog(arrow + " " + payload.map { String(format: "%02X", $0) }.joined(separator: " "))
+    }
 
     // MARK: IOBluetoothRFCOMMChannelDelegate
 

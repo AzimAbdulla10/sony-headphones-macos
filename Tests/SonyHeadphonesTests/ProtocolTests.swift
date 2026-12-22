@@ -95,6 +95,13 @@ struct PairedDeviceTests {
         #expect(devices.map(\.name) == ["Mac"])
         #expect(playback != nil) // the leftover bytes; harmless, nothing matches slot 0x41
     }
+
+    @Test func leavesNamesAndAddressesOutOfTheLog() {
+        let list: [UInt8] = [0x37, 0x00, 1] + entry("AA:BB:CC:DD:EE:01", slot: 1, "My Mac") + [1]
+        #expect(PairedDevice.logText(list) == "37 00 01 [17 hidden] 01 06 [6 hidden] 01")
+        #expect(PairedDevice.logText(PairedDevice.switchPlayback("AA:BB:CC:DD:EE:01")) == "3C 01 [17 hidden]")
+        #expect(PairedDevice.logText([0x07, 0x00, 0x02, 0x30, 0x31]) == "07 00 02 30 31") // nothing personal
+    }
 }
 
 struct CommandQueueTests {
