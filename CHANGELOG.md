@@ -22,6 +22,8 @@ Changed:
 - The equalizer's labels sit exactly under their points.
 - The panel opens on its main screen again after being closed.
 - The menu bar icon keeps its width when the noise mode changes, so nothing beside it shifts.
+- The panel works without a mouse: with macOS's Keyboard navigation on, Tab, Space and the arrow
+  keys reach every row, button and switch.
 - The protocol log has a Copy button, and leaves out the names and addresses of your other devices.
 
 Fixed:
@@ -30,6 +32,8 @@ Fixed:
   could undo the newest one for a moment, and "next mode" could pick the same mode twice.
 - The "Not connected" notification showed the last battery level as if it were current.
 - Changing the ambient level and switching to another mode right after brought the old level back.
+- After closing the panel with Escape or the icon, typing went nowhere until you clicked the window
+  you were in.
 - Commands are numbered the way the headphones expect. Models stricter than the WH-CH720N may
   have ignored changes before.
 - A command the headphones don't confirm is sent again. If a change still doesn't get through,
