@@ -100,12 +100,13 @@ enum Snapshot {
             phones.log = ["Found WH-CH720N, connected=true", "Opening RFCOMM channel 9", "→ 00 00", "← 01 00 03 02 01 00 10 00 00",
                           "→ 68 17 01 01 01 00 0C", "← 69 17 01 01 01 00 0C", "←2 39 00 02 [17 hidden] 01 06 [23 hidden] 02 05 [5 hidden] 01"]
         }
+        // The settings a WH-CH720N has.
+        phones.features.autoPowerOff = 0x04
+        phones.features.dsee = 0x01
+        phones.features.connectionMode = 0x00
         if args.contains("settings") {
             phones.page = .settings
-            phones.features.autoPowerOff = 0x04
             phones.features.pauseWhenTakenOff = 0x01
-            phones.features.dsee = 0x01
-            phones.features.connectionMode = 0x00
             // Every option there is, so the menu is as wide as it gets on any model.
             phones.autoPowerOffOptions = AutoPowerOffMessages.order
             phones.autoPowerOff = args.contains("longest") ? AutoPowerOffMessages.whenTakenOff : 0x02
