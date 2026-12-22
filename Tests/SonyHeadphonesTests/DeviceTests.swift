@@ -289,6 +289,22 @@ struct CatalogTests {
         #expect(ModelCatalog.model(named: "WF-LS900N")?.name == "LinkBuds S")
         #expect(ModelCatalog.model(named: "AirPods Pro") == nil)
         #expect(ModelCatalog.isLEName("LE_WH-1000XM4"))
+        #expect(ModelCatalog.model(named: "Jo's LinkBuds")?.name == "LinkBuds")
+        #expect(ModelCatalog.model(named: "WH-1000XM4 (work)")?.name == "WH-1000XM4")
+        #expect(ModelCatalog.model(named: "Jo's WH-H910N (h.ear)")?.name == "WH-H910N")
+    }
+
+    /// Models the catalog doesn't know must not get another model's picture.
+    @Test func unknownModelsAndSpeakersAreNotMistaken() {
+        for name in ["WF-1000XM7", "WI-1000XM3", "WH-1000XM7", "LinkBuds Pro", "LinkBuds Speaker", "ULT FIELD 1", "SRS-NS7"] {
+            #expect(ModelCatalog.model(named: name) == nil, "\(name)")
+        }
+        #expect(ModelCatalog.isSpeaker("LinkBuds Speaker"))
+        #expect(!ModelCatalog.isSpeaker("LinkBuds S"))
+        // Every known model is still found by each of its names, and none is taken for a speaker.
+        for model in ModelCatalog.all {
+            for name in [model.name] + model.aliases { #expect(ModelCatalog.model(named: name) == model, "\(name)") }
+        }
     }
 
     @Test func typesFollowTheModel() {

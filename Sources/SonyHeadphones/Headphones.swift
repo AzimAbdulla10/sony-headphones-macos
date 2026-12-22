@@ -126,7 +126,7 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     /// Bluetooth LE names ("LE_…") are skipped: the same device appears under its Classic name.
     nonisolated static func isSony(_ dev: IOBluetoothDevice) -> Bool {
         let name = dev.name ?? ""
-        guard !ModelCatalog.isLEName(name) else { return false }
+        guard !ModelCatalog.isLEName(name), !ModelCatalog.isSpeaker(name) else { return false }
         return serviceRecord(dev) != nil || ModelCatalog.model(named: name) != nil
     }
 

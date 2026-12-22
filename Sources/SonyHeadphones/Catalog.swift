@@ -41,18 +41,38 @@ enum ModelCatalog {
         return n.filter { !$0.isWhitespace }
     }
 
-    private static let index: [(key: String, model: Model)] = all.flatMap { m in
-        ([m.name] + m.aliases).map { (normalize($0), m) }
-    }
-    .sorted { $0.key.count > $1.key.count }
+    private static let exact: [String: Model] = Dictionary(
+        all.flatMap { m in ([m.name] + m.aliases).map { (normalize($0), m) } }, uniquingKeysWith: { first, _ in first })
 
-    /// The model for a reported or Bluetooth name: an exact match, else the longest known name
-    /// it contains (so "LinkBuds S" beats "LinkBuds", and a renamed "Jo's WH-1000XM4" still matches).
+    /// Every known name, longest first, for finding one inside a longer name.
+    private static let names: [(name: String, model: Model)] = all
+        .flatMap { m in ([m.name] + m.aliases).map { ($0.uppercased(), m) } }
+        .sorted { $0.0.count > $1.0.count }
+
+    /// The model for a reported or Bluetooth name: an exact match, else a known name standing on
+    /// its own inside it (a renamed "Jo's WH-1000XM4"). Not part of a longer model number, so an
+    /// unknown WF-1000XM7 isn't taken for the WF-1000X. Names made of words, like "LinkBuds", must
+    /// come last: "LinkBuds Something" is a different product.
     static func model(named name: String) -> Model? {
+        guard !isSpeaker(name) else { return nil }
         let n = normalize(name)
         guard !n.isEmpty else { return nil }
-        if let exact = index.first(where: { $0.key == n }) { return exact.model }
-        return index.first { n.contains($0.key) }?.model
+        if let model = exact[n] { return model }
+        let upper = name.uppercased()
+        return names.first { entry in
+            guard let found = upper.range(of: entry.name) else { return false }
+            let before = found.lowerBound == upper.startIndex ? nil : upper[upper.index(before: found.lowerBound)]
+            let after = found.upperBound == upper.endIndex ? nil : upper[found.upperBound]
+            func standsAlone(_ c: Character?) -> Bool { c.map { !$0.isLetter && !$0.isNumber } ?? true }
+            guard standsAlone(before), standsAlone(after) else { return false }
+            return after == nil || entry.name.contains("-")
+        }?.model
+    }
+
+    /// Sony's speakers have the same control service, but this app doesn't support them.
+    static func isSpeaker(_ name: String) -> Bool {
+        let n = normalize(name)
+        return ["SRS-", "HT-", "LINKBUDSSPEAKER", "ULTFIELD", "ULTTOWER", "BRAVIATHEATRE"].contains { n.contains($0) }
     }
 
     /// Bluetooth LE names ("LE_WH-1000XM4", per-bud "LE_WF-C710N") are a second name for a
