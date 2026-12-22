@@ -96,7 +96,7 @@ protocol log (⋮ → **Show protocol log**). Speakers aren't supported.
    reach your headphones.
 
 A headphones icon appears in the menu bar. The app has no Dock icon or window. To start it
-whenever you log in, turn on **⋮ → Open at Login**.
+whenever you log in, turn on **⋮ → Open at login**.
 
 ### Update
 
@@ -107,7 +107,7 @@ Security again. Your Bluetooth permission and settings carry over.
 
 ### Uninstall
 
-If you turned on **Open at Login**, turn it off first. Then choose **⋮ → Quit** and move
+If you turned on **Open at login**, turn it off first. Then choose **⋮ → Quit** and move
 **Sony Headphone Control** from Applications to the Trash. To also remove its settings and saved
 pictures:
 
@@ -128,13 +128,14 @@ Click the headphones icon in the menu bar to open the panel.
   Equalizer, Playing on and Settings, for the ones your model has. Use **<** at the top left to go back.
 - **The ⋮ menu** at the top right has:
   - **Refresh**: read battery, noise control and equalizer from the headphones again
-  - **Show protocol log**: for troubleshooting (see below)
+  - **Connect to headphones** / **Disconnect from headphones**
   - **Show popup when connected**: turn the connection notification on or off
   - **Warn when battery is low**: turn the warnings at 20% and 10% on or off
-  - **Keyboard shortcuts**: turn them on, and see which keys do what
+  - **Open at login**: start the app when you log in to your Mac
   - **Check for updates daily**: whether to look for a newer version
-  - **Open at Login**: start the app when you log in to your Mac
-  - **Connect to headphones** / **Disconnect from headphones**
+  - **Keyboard shortcuts**: turn them on, and see which keys do what
+  - **Show protocol log**: for troubleshooting (see below)
+  - The app's version
   - **Quit**
 
 If the headphones are paired but not connected, the panel shows a **Connect** button, which also
