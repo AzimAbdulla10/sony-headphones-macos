@@ -22,7 +22,7 @@ jobs:
         include:
           - { name: Apple silicon, os: macos-15 }
           - { name: Intel, os: macos-15-intel }
-          # The newest tools that run on macOS 14, for people building there.
+          # The oldest tools GitHub offers, for people who build it without the newest macOS.
           - { name: Older Apple tools, os: macos-15, xcode: /Applications/Xcode_16.app }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
