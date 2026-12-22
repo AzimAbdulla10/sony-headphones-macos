@@ -339,21 +339,21 @@ struct OfflineRow: View {
     @ObservedObject var phones: Headphones
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             ProductImage(picture: phones.pictureID, form: phones.model?.form ?? .headphones)
-                .frame(width: 56, height: 52)
+                .frame(width: 50, height: 52)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+            // On as many lines as they need: a name or reason cut short is no help here.
             VStack(alignment: .leading, spacing: 2) {
                 Text(phones.deviceName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(1)
                 Text(title).font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             action.fixedSize()
-            SettingsMenu(phones: phones)
+            SettingsMenu(phones: phones).padding(.leading, -4)
         }
-        .padding(.leading, 18).padding(.trailing, 4).padding(.top, 12) // the screen adds 12 below
+        .padding(.leading, 14).padding(.trailing, 4).padding(.top, 12) // the screen adds 12 below
     }
 
     private var title: String {
@@ -945,7 +945,7 @@ struct PillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .semibold))
-            .padding(.horizontal, 14).padding(.vertical, 5)
+            .padding(.horizontal, 12).padding(.vertical, 5)
             .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
             .background(Capsule().fill(filled ? Theme.accent : Color.clear))
             .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: filled ? 0 : 1.5))
