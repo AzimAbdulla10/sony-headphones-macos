@@ -859,8 +859,9 @@ final class Headphones: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDele
     }
 
     private func showPopup(_ status: String, seconds: Double = 4.5) {
+        // The last battery level is kept after disconnecting, but it's no longer the real one.
         ConnectPopup.shared.show(name: deviceName, picture: pictureID, form: model?.form ?? .headphones,
-                                 battery: battery, charging: charging, status: status, seconds: seconds)
+                                 battery: connected ? battery : nil, charging: charging, status: status, seconds: seconds)
     }
 
     /// The picture of this model in its colour, on Sony's image server.
