@@ -189,10 +189,11 @@ final class StatusPanel: NSObject, NSPopoverDelegate {
             ?? NSImage(systemSymbolName: "airpods.max", accessibilityDescription: description)
             ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: description)
             ?? NSImage(size: NSSize(width: 16, height: 16))
-        guard badge != nil || crossed else { return base }
         let mark = badge.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
             .withSymbolConfiguration(.init(pointSize: badge == "circle.fill" ? 6.5 : 7, weight: .bold))
-        let size = NSSize(width: base.size.width + (mark == nil ? 0 : 3), height: base.size.height)
+        // Room for the badge with or without one: the same width in every mode keeps the icons beside
+        // it, and the open panel, from shifting.
+        let size = NSSize(width: base.size.width + 3, height: base.size.height)
         let image = NSImage(size: size, flipped: false) { _ in
             let rect = NSRect(origin: .zero, size: base.size)
             base.draw(in: rect)
